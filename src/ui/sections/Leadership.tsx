@@ -10,7 +10,7 @@ export default function Leadership() {
             <span className="idx">06</span> Leadership & skills
           </Item>
           <Item as="h2">
-            <span id="leadership-title">Beyond the code</span>
+            <span id="leadership-title"><em>Beyond</em> the code</span>
           </Item>
           <Item className="lead-grid">
             {leadership.map((l) => (

@@ -1,29 +1,77 @@
+/* ---------- Fonts ---------- */
+/* Self-hosted display face (preloaded in index.html). Inter and JetBrains
+   Mono come from @fontsource (font-display: swap). */
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/instrument-serif-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/instrument-serif-latin-400-italic.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 /* ---------- Tokens ---------- */
+/* --n is the scene's night amount (0 day … 1 night). The render loop writes
+   it from the same smoothed value that drives the lighting, so the UI palette
+   fades with the scene. Every colour token is a day/night pair mixed by it. */
 :root {
-  --bg: #04161d;
-  --bg-2: #062833;
-  --ink: #f2f8f8;
-  --ink-2: #c5d8da;
-  --ink-3: #9fb9bc;
-  --teal: #5fd1c4;
-  --teal-2: #2bb3c9;
-  --mist: #e7f3f4;
-  --forest: #6fae62;
-  --amber: #f3b45a;
-  --amber-2: #ffcf8a;
-  --glass: rgba(5, 26, 33, 0.76);
-  --glass-strong: rgba(4, 21, 27, 0.9);
-  --glass-border: rgba(214, 240, 242, 0.16);
-  --glass-hi: rgba(255, 255, 255, 0.06);
+  --n: 0;
+  --np: calc(var(--n) * 100%);
+
+  --ink: color-mix(in srgb, #0e2a24, #f2fbf8 var(--np));
+  --ink-2: color-mix(in srgb, #3f5a52, #a9c9c3 var(--np));
+  --ink-3: var(--ink-2);
+  /* --accent fills buttons and marks; text in the accent colour uses
+     --accent-ink, which is darker by day so small text stays AA on a
+     translucent panel over deep forest. */
+  --accent: color-mix(in srgb, #0f766e, #7fe3e0 var(--np));
+  --accent-hover: color-mix(in srgb, #0b5e58, #a8efec var(--np));
+  --accent-ink: color-mix(in srgb, #0b5e58, #7fe3e0 var(--np));
+  --accent-ink-hover: color-mix(in srgb, #08443f, #a8efec var(--np));
+  --on-accent: color-mix(in srgb, #ffffff, #062026 var(--np));
+  --amber: color-mix(in srgb, #b7791f, #f2b661 var(--np));
+  --tag-bg: color-mix(in srgb, #e6f2c9, rgba(127, 227, 224, 0.12) var(--np));
+  --tag-ink: color-mix(in srgb, #2f4a12, #d4f3ef var(--np));
+
+  /* Spec tints are 0.72 (day) / 0.6 (night); measured worst-case scene
+     colours behind the panels (deep forest by day, the lit falls at night)
+     need 0.78 / 0.74 for AA on secondary text. See scripts/contrast.mjs. */
+  --glass: color-mix(in srgb, rgba(250, 253, 251, 0.78), rgba(8, 24, 28, 0.74) var(--np));
+  --glass-strong: color-mix(in srgb, rgba(250, 253, 251, 0.94), rgba(8, 24, 28, 0.86) var(--np));
+  --glass-border: color-mix(in srgb, rgba(255, 255, 255, 0.6), rgba(127, 227, 224, 0.25) var(--np));
+  --glass-hi: color-mix(in srgb, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.06) var(--np));
+  --shadow-col: color-mix(in srgb, rgba(14, 42, 36, 0.12), rgba(0, 0, 0, 0.4) var(--np));
+  --shadow: 0 8px 32px var(--shadow-col);
+  /* Inset surfaces: lighter than the panel by day, darker by night. */
+  --fill: color-mix(in srgb, rgba(255, 255, 255, 0.55), rgba(0, 0, 0, 0.22) var(--np));
+  --fill-2: color-mix(in srgb, rgba(14, 42, 36, 0.09), rgba(255, 255, 255, 0.11) var(--np));
+  --line: color-mix(in srgb, rgba(14, 42, 36, 0.16), rgba(127, 227, 224, 0.22) var(--np));
+  --hero-scrim: color-mix(in srgb, rgba(247, 251, 250, 0.75), rgba(8, 24, 28, 0.7) var(--np));
+  --edge-scrim: color-mix(in srgb, rgba(2, 14, 19, 0), rgba(2, 14, 19, 0.45) var(--np));
+  --bg: color-mix(in srgb, #eef5f2, #04161d var(--np));
+  --footer: color-mix(in srgb, #e9f2ee, #030c11 var(--np));
+
   --radius: 20px;
   --radius-sm: 12px;
   --gutter: clamp(16px, 4vw, 48px);
-  --font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+  --measure: 65ch;
+  --font-display: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
   --font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --fs-hero: clamp(72px, 9.5vw, 120px);
+  --fs-title: clamp(40px, 4.4vw, 56px);
+  --fs-body: clamp(16px, 0.94rem + 0.22vw, 18px);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--amber);
-  color-scheme: dark;
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+  color-scheme: light dark;
 }
 
 *,
@@ -43,7 +91,8 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: var(--fs-body);
+  font-weight: 400;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
@@ -70,8 +119,8 @@ button {
 }
 
 ::selection {
-  background: rgba(243, 180, 90, 0.4);
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .sr-only {
@@ -93,8 +142,8 @@ button {
   z-index: 100;
   padding: 10px 16px;
   border-radius: 999px;
-  background: var(--amber);
-  color: #1b1206;
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 600;
   text-decoration: none;
   transform: translateY(-160%);
@@ -123,7 +172,7 @@ button {
   margin-top: 20px;
 }
 .noscript a {
-  color: var(--amber-2);
+  color: var(--accent-ink);
 }
 
 /* ---------- Background layers ---------- */
@@ -150,9 +199,17 @@ button {
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 18% 70% at 50% 40%, rgba(220, 245, 248, 0.5), transparent 70%),
+    radial-gradient(ellipse 18% 70% at 50% 40%, rgba(255, 255, 255, 0.7), transparent 70%),
+    radial-gradient(ellipse 90% 50% at 50% 110%, rgba(62, 123, 53, 0.75), transparent 70%),
+    linear-gradient(180deg, #dceff5 0%, #cfe3da 50%, #8db33a 100%);
+}
+.backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: var(--n);
+  background:
     radial-gradient(ellipse 60% 35% at 50% 96%, rgba(95, 209, 196, 0.35), transparent 70%),
-    radial-gradient(ellipse 90% 50% at 50% 110%, rgba(111, 174, 98, 0.45), transparent 70%),
     linear-gradient(180deg, #0b3a46 0%, #072a34 45%, #04161d 100%);
 }
 .backdrop::after {
@@ -176,8 +233,7 @@ button {
   z-index: 1;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, rgba(2, 14, 19, 0.45) 100%),
-    linear-gradient(180deg, rgba(2, 14, 19, 0.35), transparent 18%);
+    radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, var(--edge-scrim) 100%);
 }
 
 /* ---------- Header ---------- */
@@ -215,11 +271,11 @@ button {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: linear-gradient(160deg, var(--teal), var(--teal-2));
-  color: #03222a;
+  background: var(--accent);
+  color: var(--on-accent);
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 13px;
+  font-weight: 400;
+  font-size: 15px;
 }
 .controls {
   display: flex;
@@ -243,10 +299,10 @@ button {
   transition: background 0.2s, color 0.2s;
 }
 .icon-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--fill-2);
 }
 .icon-btn[aria-pressed='true'] {
-  color: var(--amber-2);
+  color: var(--accent-ink);
 }
 .pill-link {
   display: inline-flex;
@@ -255,15 +311,15 @@ button {
   height: 38px;
   padding: 0 14px;
   border-radius: 999px;
-  background: var(--amber);
-  color: #1d1307;
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 600;
   font-size: 14px;
   text-decoration: none;
   transition: background 0.2s, transform 0.2s var(--ease-out);
 }
 .pill-link:hover {
-  background: var(--amber-2);
+  background: var(--accent-hover);
   transform: translateY(-1px);
 }
 
@@ -299,13 +355,12 @@ button {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: rgba(214, 240, 242, 0.4);
+  background: var(--line);
   transition: transform 0.3s var(--ease-out), background 0.3s;
 }
 .progress a[aria-current='true'] .dot {
-  background: var(--amber);
+  background: var(--accent);
   transform: scale(1.5);
-  box-shadow: 0 0 12px rgba(243, 180, 90, 0.7);
 }
 .progress .label {
   position: absolute;
@@ -336,7 +391,9 @@ button {
   font-size: 10px;
   letter-spacing: 0.08em;
   color: var(--ink-2);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+  padding: 3px 0;
+  border-radius: 999px;
+  background: var(--glass-strong);
 }
 
 /* ---------- Sections ---------- */
@@ -375,7 +432,7 @@ main {
   border: 1px solid var(--glass-border);
   box-shadow:
     inset 0 1px 0 var(--glass-hi),
-    0 30px 80px -30px rgba(0, 0, 0, 0.6);
+    var(--shadow);
   isolation: isolate;
 }
 /* Frosted glass lives on a pseudo-element that never animates (the panel
@@ -414,7 +471,7 @@ html.no-blur section.is-active .panel-lite::after {
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(140deg, rgba(255, 255, 255, 0.07), transparent 40%);
+  background: linear-gradient(140deg, var(--fill), transparent 40%);
 }
 
 .kicker {
@@ -425,9 +482,9 @@ html.no-blur section.is-active .panel-lite::after {
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--amber-2);
+  color: var(--accent-ink);
 }
 .kicker .idx {
   color: var(--ink-3);
@@ -437,22 +494,33 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
   margin: 0;
-  font-optical-sizing: auto;
 }
 h2 {
-  font-size: clamp(30px, 4vw, 46px);
+  font-size: var(--fs-title);
   margin-bottom: 16px;
 }
 h3 {
-  font-size: clamp(19px, 1.8vw, 22px);
-  letter-spacing: -0.01em;
+  font-size: clamp(22px, 2vw, 26px);
+  line-height: 1.15;
+  letter-spacing: 0;
+}
+/* One italic accent word per heading, in the display serif. */
+h1 em,
+h2 em,
+h3 em,
+.accent-italic {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 400;
+  color: var(--accent-ink);
 }
 p {
   margin: 0 0 14px;
+  max-width: var(--measure);
 }
 .muted {
   color: var(--ink-2);
@@ -462,6 +530,7 @@ p {
 }
 .meta {
   font-size: 13.5px;
+  font-weight: 500;
   color: var(--ink-3);
   font-family: var(--font-mono);
   letter-spacing: 0.02em;
@@ -478,7 +547,8 @@ ul.bullets li {
   position: relative;
   padding-left: 20px;
   color: var(--ink-2);
-  font-size: 15px;
+  font-size: 0.94em;
+  max-width: var(--measure);
 }
 ul.bullets li::before {
   content: '';
@@ -488,7 +558,7 @@ ul.bullets li::before {
   width: 8px;
   height: 2px;
   border-radius: 2px;
-  background: var(--teal);
+  background: var(--accent);
 }
 
 .chips {
@@ -503,30 +573,38 @@ ul.bullets li::before {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 12px;
+  padding: 5px 11px;
   border-radius: 999px;
-  border: 1px solid var(--glass-border);
-  background: rgba(255, 255, 255, 0.05);
-  font-size: 13px;
-  color: var(--ink-2);
+  border: 1px solid transparent;
+  background: var(--tag-bg);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tag-ink);
   text-decoration: none;
   max-width: 100%;
 }
 a.chip,
 button.chip {
   cursor: pointer;
-  color: var(--ink);
-  transition: background 0.2s, border-color 0.2s, transform 0.2s var(--ease-out);
+  background: transparent;
+  border-color: var(--line);
+  color: var(--accent-ink);
+  transition: background 0.2s, border-color 0.2s, color 0.2s, transform 0.2s var(--ease-out);
 }
 a.chip:hover,
 button.chip:hover {
-  background: rgba(95, 209, 196, 0.14);
-  border-color: rgba(95, 209, 196, 0.5);
+  background: var(--fill);
+  border-color: var(--accent);
+  color: var(--accent-ink-hover);
   transform: translateY(-1px);
 }
 .chip.accent {
-  border-color: rgba(243, 180, 90, 0.45);
-  color: var(--amber-2);
+  background: transparent;
+  border-color: var(--amber);
+  color: var(--ink);
 }
 
 .btn {
@@ -537,8 +615,8 @@ button.chip:hover {
   min-height: 44px;
   padding: 0 18px;
   border-radius: 999px;
-  border: 1px solid var(--glass-border);
-  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  background: var(--glass-strong);
   color: var(--ink);
   font-weight: 600;
   font-size: 14.5px;
@@ -547,16 +625,18 @@ button.chip:hover {
   transition: background 0.2s, border-color 0.2s, transform 0.2s var(--ease-out);
 }
 .btn:hover {
-  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--accent);
+  color: var(--accent-ink-hover);
   transform: translateY(-1px);
 }
 .btn.primary {
-  background: var(--amber);
+  background: var(--accent);
   border-color: transparent;
-  color: #1d1307;
+  color: var(--on-accent);
 }
 .btn.primary:hover {
-  background: var(--amber-2);
+  background: var(--accent-hover);
+  color: var(--on-accent);
 }
 
 /* ---------- Hero ---------- */
@@ -576,17 +656,16 @@ button.chip:hover {
   /* Local scrim: the hero sits over the brightest part of the scene. */
   content: '';
   position: absolute;
-  inset: -18% -14%;
+  inset: -24% -12%;
   z-index: -1;
-  background: radial-gradient(closest-side, rgba(3, 19, 25, 0.72), rgba(3, 19, 25, 0.45) 60%, transparent);
-  filter: blur(8px);
+  background: radial-gradient(closest-side, var(--hero-scrim) 0 74%, transparent 100%);
 }
 .hero h1 {
-  font-size: clamp(48px, 9vw, 120px);
-  line-height: 0.98;
-  letter-spacing: -0.035em;
-  font-weight: 600;
-  text-shadow: 0 2px 30px rgba(2, 16, 22, 0.55);
+  font-size: var(--fs-hero);
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  font-weight: 400;
+  color: var(--ink);
 }
 .hero h1 .word {
   display: inline-block;
@@ -596,20 +675,31 @@ button.chip:hover {
   display: inline-block;
 }
 .hero .role {
-  margin: 14px 0 0;
-  font-family: var(--font-mono);
-  font-size: clamp(12px, 1.3vw, 14px);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--amber-2);
+  display: inline-block;
+  margin: 18px auto 0;
+  padding: 5px 16px;
+  border-radius: 999px;
+  background: var(--glass-strong);
+  font-family: var(--font-body);
+  font-size: clamp(16px, 1.5vw, 19px);
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--accent-ink);
+}
+.hero .role .where {
+  font-weight: 500;
+  color: var(--ink-2);
 }
 .hero .tagline {
-  max-width: 640px;
-  margin: 22px auto 0;
-  font-size: clamp(18px, 2vw, 22px);
-  line-height: 1.5;
+  max-width: 34em;
+  margin: 18px auto 0;
+  font-size: clamp(18px, 1.8vw, 21px);
+  line-height: 1.6;
   color: var(--ink);
-  text-shadow: 0 1px 16px rgba(2, 16, 22, 0.8);
+}
+.hero .tagline em {
+  font-size: 1.18em;
+  line-height: 1;
 }
 .hero .ctas {
   margin-top: 30px;
@@ -634,6 +724,7 @@ button.chip:hover {
   color: var(--ink);
   text-decoration: none;
   padding: 8px 14px 6px;
+  border: 1px solid var(--glass-border);
   border-radius: 999px;
   background: var(--glass-strong);
 }
@@ -664,11 +755,11 @@ button.chip:hover {
   margin-top: 20px;
   padding: 16px 18px;
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--glass-border);
+  background: var(--fill);
+  border: 1px solid var(--line);
 }
 .edu h3 {
-  font-size: 18px;
+  font-size: 22px;
 }
 .edu details {
   margin-top: 10px;
@@ -676,7 +767,7 @@ button.chip:hover {
 .edu summary {
   cursor: pointer;
   font-size: 14px;
-  color: var(--teal);
+  color: var(--accent-ink);
   font-weight: 500;
   width: fit-content;
 }
@@ -695,8 +786,8 @@ button.chip:hover {
   margin-bottom: 16px;
 }
 .paper-title {
-  font-size: clamp(22px, 2.5vw, 30px);
-  line-height: 1.2;
+  font-size: clamp(26px, 2.8vw, 36px);
+  line-height: 1.15;
   margin-bottom: 10px;
 }
 .tokens {
@@ -713,8 +804,8 @@ button.chip:hover {
   gap: 3px;
   padding: 8px;
   border-radius: 10px;
-  background: rgba(0, 0, 0, 0.25);
-  border: 1px solid var(--glass-border);
+  background: color-mix(in srgb, #0e2a24, rgba(0, 0, 0, 0.25) var(--np));
+  border: 1px solid var(--line);
 }
 .token-grid span {
   aspect-ratio: 1;
@@ -731,7 +822,7 @@ button.chip:hover {
 }
 .tokens .arrow {
   font-family: var(--font-mono);
-  color: var(--amber-2);
+  color: var(--accent-ink);
   font-size: 12px;
   text-align: center;
   line-height: 1.3;
@@ -749,7 +840,7 @@ button.chip:hover {
   list-style: none;
   margin: 8px 0 0;
   padding: 0 0 0 22px;
-  border-left: 1px solid rgba(214, 240, 242, 0.2);
+  border-left: 1px solid var(--line);
   display: grid;
   gap: 22px;
 }
@@ -765,14 +856,14 @@ button.chip:hover {
   height: 11px;
   border-radius: 50%;
   background: var(--bg);
-  border: 2px solid var(--teal);
+  border: 2px solid var(--accent);
 }
 .timeline .group-label {
   font-family: var(--font-mono);
   font-size: 12px;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--amber-2);
+  color: var(--accent-ink);
   margin-bottom: 10px;
 }
 .timeline .group-label + .sub {
@@ -807,7 +898,7 @@ button.chip:hover {
   border: 1px solid var(--glass-border);
   box-shadow:
     inset 0 1px 0 var(--glass-hi),
-    0 24px 60px -30px rgba(0, 0, 0, 0.7);
+    var(--shadow);
   transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--lift, 0px));
   transition:
     transform 0.35s var(--ease-out),
@@ -821,11 +912,10 @@ button.chip:hover {
 .card.interactive:hover,
 .card.interactive:focus-within {
   --lift: -6px;
-  border-color: rgba(95, 209, 196, 0.45);
+  border-color: var(--accent);
   box-shadow:
     inset 0 1px 0 var(--glass-hi),
-    0 34px 70px -30px rgba(0, 0, 0, 0.8),
-    0 0 0 1px rgba(95, 209, 196, 0.15);
+    0 16px 40px var(--shadow-col);
 }
 .card-open {
   /* The whole card is clickable through this button's ::after; links inside stay clickable. */
@@ -854,7 +944,7 @@ button.chip:hover {
 .more {
   font-size: 13.5px;
   font-weight: 600;
-  color: var(--teal);
+  color: var(--accent-ink);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -872,16 +962,16 @@ button.chip:hover {
   justify-content: flex-end;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--glass-border);
+  background: var(--fill);
+  border: 1px solid var(--line);
 }
 .metric .v {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(22px, 2.4vw, 30px);
-  font-weight: 600;
+  font-size: clamp(26px, 2.8vw, 34px);
+  font-weight: 400;
   line-height: 1.1;
-  color: var(--mist);
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 .metric .l {
@@ -965,8 +1055,8 @@ button.chip:hover {
   padding: 16px;
 }
 .lead-grid h3 {
-  font-size: 16.5px;
-  line-height: 1.25;
+  font-size: 20px;
+  line-height: 1.2;
 }
 .lead-grid p {
   margin: 6px 0 0;
@@ -981,9 +1071,9 @@ button.chip:hover {
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--amber-2);
+  color: var(--accent-ink);
   margin-bottom: 8px;
 }
 
@@ -993,26 +1083,65 @@ button.chip:hover {
   width: min(100%, 680px);
 }
 .contact h2 {
-  font-size: clamp(36px, 5.5vw, 64px);
+  font-size: var(--fs-title);
+}
+.contact .muted {
+  margin-inline: auto;
+}
+.emails {
+  list-style: none;
+  margin: 22px auto 18px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  max-width: 560px;
 }
 .email-row {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px;
-  margin: 20px 0 18px;
+  gap: 8px 14px;
+  padding: 12px 14px 12px 18px;
+  border-radius: var(--radius-sm);
+  background: var(--fill);
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.email-row .who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.email-row .label {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
 }
 .email {
   font-family: var(--font-display);
-  font-size: clamp(20px, 2.6vw, 28px);
-  color: var(--mist);
+  font-size: clamp(20px, 2.2vw, 26px);
+  line-height: 1.25;
+  color: var(--ink);
   text-decoration: none;
-  border-bottom: 1px solid rgba(231, 243, 244, 0.3);
-  word-break: break-all;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
 }
 .email:hover {
-  border-bottom-color: var(--amber);
+  color: var(--accent-ink-hover);
+  border-bottom-color: var(--accent);
+}
+.email-row .actions {
+  display: flex;
+  gap: 6px;
+}
+.email-row .btn {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 13.5px;
 }
 .contact-links {
   display: flex;
@@ -1024,7 +1153,7 @@ button.chip:hover {
   min-height: 1.4em;
   margin: 6px 0 0;
   font-size: 13px;
-  color: var(--teal);
+  color: var(--accent-ink);
 }
 
 /* Skill convention: S-curve dissolve from the stage into the footer colour. */
@@ -1036,28 +1165,28 @@ button.chip:hover {
   pointer-events: none;
   background: linear-gradient(
     180deg,
-    rgba(3, 12, 17, 0) 0%,
-    rgba(3, 12, 17, 0.01) 6.7%,
-    rgba(3, 12, 17, 0.036) 13.3%,
-    rgba(3, 12, 17, 0.078) 20%,
-    rgba(3, 12, 17, 0.135) 26.7%,
-    rgba(3, 12, 17, 0.207) 33.3%,
-    rgba(3, 12, 17, 0.292) 40%,
-    rgba(3, 12, 17, 0.388) 46.7%,
-    rgba(3, 12, 17, 0.492) 53.3%,
-    rgba(3, 12, 17, 0.596) 60%,
-    rgba(3, 12, 17, 0.696) 66.7%,
-    rgba(3, 12, 17, 0.787) 73.3%,
-    rgba(3, 12, 17, 0.865) 80%,
-    rgba(3, 12, 17, 0.927) 86.7%,
-    rgba(3, 12, 17, 0.97) 93.3%,
-    #030c11 100%
+    color-mix(in srgb, var(--footer) 0.0%, transparent) 0%,
+    color-mix(in srgb, var(--footer) 1.0%, transparent) 6.7%,
+    color-mix(in srgb, var(--footer) 3.6%, transparent) 13.3%,
+    color-mix(in srgb, var(--footer) 7.8%, transparent) 20%,
+    color-mix(in srgb, var(--footer) 13.5%, transparent) 26.7%,
+    color-mix(in srgb, var(--footer) 20.7%, transparent) 33.3%,
+    color-mix(in srgb, var(--footer) 29.2%, transparent) 40%,
+    color-mix(in srgb, var(--footer) 38.8%, transparent) 46.7%,
+    color-mix(in srgb, var(--footer) 49.2%, transparent) 53.3%,
+    color-mix(in srgb, var(--footer) 59.6%, transparent) 60%,
+    color-mix(in srgb, var(--footer) 69.6%, transparent) 66.7%,
+    color-mix(in srgb, var(--footer) 78.7%, transparent) 73.3%,
+    color-mix(in srgb, var(--footer) 86.5%, transparent) 80%,
+    color-mix(in srgb, var(--footer) 92.7%, transparent) 86.7%,
+    color-mix(in srgb, var(--footer) 97.0%, transparent) 93.3%,
+    var(--footer) 100%
   );
 }
 .site-footer {
   position: relative;
   z-index: 5;
-  background: #030c11;
+  background: var(--footer);
   padding: 28px var(--gutter) max(28px, env(safe-area-inset-bottom));
   color: var(--ink-3);
   font-size: 13px;
@@ -1070,6 +1199,7 @@ button.chip:hover {
 /* ---------- Drawer ---------- */
 dialog.drawer {
   margin: 0 0 0 auto;
+  /* The drawer is a single opaque panel (the page behind is dimmed). */
   height: 100dvh;
   max-height: 100dvh;
   width: min(560px, 100vw);
@@ -1077,11 +1207,9 @@ dialog.drawer {
   padding: 0;
   border: 0;
   border-left: 1px solid var(--glass-border);
-  background: var(--glass-strong);
+  background: color-mix(in srgb, #f7fbfa, #08181c var(--np));
   color: var(--ink);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: -40px 0 80px -20px rgba(0, 0, 0, 0.6);
+  box-shadow: -20px 0 60px var(--shadow-col);
   transform: translateX(100%);
   transition:
     transform 0.45s var(--ease-out),
@@ -1097,7 +1225,7 @@ dialog.drawer[open] {
   }
 }
 dialog.drawer::backdrop {
-  background: rgba(1, 8, 11, 0.55);
+  background: color-mix(in srgb, rgba(14, 42, 36, 0.3), rgba(1, 8, 11, 0.55) var(--np));
   opacity: 0;
   transition:
     opacity 0.45s,
@@ -1133,9 +1261,9 @@ dialog.drawer[open]::backdrop {
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--amber-2);
+  color: var(--accent-ink);
   margin: 24px 0 10px;
 }
 .drawer .close {
@@ -1143,14 +1271,14 @@ dialog.drawer[open]::backdrop {
   width: 42px;
   height: 42px;
   border-radius: 50%;
-  border: 1px solid var(--glass-border);
-  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  background: var(--fill);
   cursor: pointer;
   display: grid;
   place-items: center;
 }
 .drawer .close:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--fill-2);
 }
 .drawer ul.bullets li {
   font-size: 15px;
@@ -1169,8 +1297,7 @@ dialog.drawer[open]::backdrop {
 }
 @media (max-width: 860px) {
   section.is-active .panel::after,
-  section.is-active .panel-lite::after,
-  dialog.drawer {
+  section.is-active .panel-lite::after {
     background: var(--glass-strong);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;

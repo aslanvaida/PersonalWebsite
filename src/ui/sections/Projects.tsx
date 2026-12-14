@@ -14,7 +14,7 @@ export default function Projects({ onOpen }: { onOpen: (e: Entry, from: HTMLElem
                 <span className="idx">05</span> Projects
               </Item>
               <Item as="h2">
-                <span id="projects-title">Things I’ve built</span>
+                <span id="projects-title">Things I’ve <em>built</em></span>
               </Item>
               <Item as="p" className="muted small">
                 Select a project for the full stack and details.

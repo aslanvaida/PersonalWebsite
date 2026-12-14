@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { setPaletteNight } from '../lib/palette'
 import { createBasin } from './Basin'
 import { CameraRig, flightPath } from './CameraRig'
 import { createArchitecture } from './Architecture'
@@ -383,6 +384,7 @@ export class VortexScene {
 
     this.night += (this.nightGoal - this.night) * (1 - Math.exp(-rawDt * 1.6))
     this.u.uNight.value = this.night
+    setPaletteNight(this.night)
 
     // Research beat (2) briefly perturbs the water like an adversarial attack.
     const g = this.reducedMotion ? 0 : Math.max(0, 1 - Math.abs(this.beat - 2) / 0.35)

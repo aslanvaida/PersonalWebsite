@@ -12,7 +12,7 @@ export default function About() {
             <span className="idx">01</span> About
           </Item>
           <Item as="h2">
-            <span id="about-title">Research that breaks things. Engineering that ships.</span>
+            <span id="about-title">Research that <em>breaks</em> things. Engineering that ships.</span>
           </Item>
           {profile.bio.map((p, i) => (
             <Item as="p" className="muted" key={i}>

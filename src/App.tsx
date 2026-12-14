@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { profile, sections, type Entry } from './content/portfolio'
 import { AmbientSound } from './lib/ambientSound'
 import { usePrefersReducedMotion } from './lib/usePrefersReducedMotion'
+import { setPaletteNight } from './lib/palette'
 import { useScrollBeat } from './lib/useScrollBeat'
 import { isSoftwareRenderer, webglAvailable } from './scene/quality'
 import type { VortexScene } from './scene/VortexScene'
@@ -55,7 +56,11 @@ export default function App() {
 
   const applyNight = useCallback((b: number) => {
     const o = nightOverrideRef.current
-    scene.current?.setNightTarget(o === null ? autoNight(b) : o ? 1 : 0)
+    const target = o === null ? autoNight(b) : o ? 1 : 0
+    // Without the WebGL scene (unsupported, or before it loads) the palette
+    // follows the scroll directly.
+    if (scene.current) scene.current.setNightTarget(target)
+    else setPaletteNight(target)
   }, [])
 
   const autoIsNightRef = useRef(false)

@@ -61,20 +61,27 @@ time, for example `SITE_URL=https://aslanvaida.github.io npm run build`, or add 
 src/
   content/portfolio.ts   all content (typed)
   scene/                 Three.js scene, no React
-    VortexScene.ts       renderer, render loop, pointer, splashes, adaptive resolution
+    VortexScene.ts       renderer, the single render loop, pointer, splashes, adaptive quality
     CameraRig.ts         scroll keyframes, eased spiral flight, 360° projects orbit
-    Waterfall.ts         water sheet shader (+ night glow halo)
+    Roof.ts              lathe funnel roof, conformal diamond lattice shader, oculus rim
+    Waterfall.ts         water column shader (streak texture, aqua edges)
     Particles.ts         GPU particles: droplets, spray, mist, click splashes
-    Basin.ts             churning water, caustics, ripples, acrylic rim
-    Oculus.ts            oculus ring, glass roof, triangulated steel lattice
-    Terraces.ts          stepped terraces, instanced foliage with wind sway, walkways, lamps
+    Basin.ts             basin water with foam rings, walkway, glass balustrade, people
+    Forest.ts            stepped terraces, green walls, instanced leaf-card plants with wind
+    foliageAtlas.ts      procedural leaf atlas (broadleaf, frond, needles, vine)
+    Architecture.ts      viaduct and looping train, white-slab building, green-glass bridge
+    layout.ts            shared plan positions (viaduct line, kept-open sightlines)
+    Post.ts              one post pass: half-res bloom, ACES, vignette, grain
     LightShow.ts         lights, fog, day ↔ night blend, light-show colour
     Sky.ts               procedural sky and PMREM environment map
+    PerfOverlay.ts       ?perf frame-time overlay
     quality.ts           device / GPU tier detection
-    shared.ts            shared uniforms and GLSL (noise, palette, pointer push)
+    shared.ts            shared uniforms and GLSL (noise, haze, palette, pointer push)
   ui/                    React overlay (sections, drawer, header, progress nav)
-  lib/                   scroll → beat mapping, ambient sound, hooks
-build/plugins.ts         noscript generator, dev-only OG capture endpoint
+  lib/                   scroll → beat mapping, palette night value, ambient sound, hooks
+build/plugins.ts         noscript generator, dev-only capture endpoint
+scripts/                 contrast check and backdrop measurement
+reference/               reference photo, side-by-side comparisons, performance notes
 ```
 
 - **Scroll**: native scrolling (no scroll-jacking). `useScrollBeat` turns scroll position into a continuous beat
@@ -83,11 +90,13 @@ build/plugins.ts         noscript generator, dev-only OG capture endpoint
   empty space throws a splash, with a ripple ring if it lands in the basin. The sun/moon button switches the light-show
   on or off at any time. The speaker button plays rushing-water ambience generated with the Web Audio API. Sound is
   off by default.
-- **Performance**: three.js is code-split and starts when the browser is idle. Shaders compile asynchronously. Particle
-  motion runs entirely in the vertex shader. Foliage is instanced. The device-pixel ratio is capped per tier and
-  stepped down automatically if frames slow. Rendering pauses while the tab is hidden.
-- **Device tiers** (`quality.ts`): roughly 130k particles on strong desktop GPUs, 80k on mid-range, 36k on weak
-  GPUs, about half that on phones. Software renderers (SwiftShader, llvmpipe) and browsers without WebGL get the static
+- **Performance**: three.js is code-split and starts when the browser is idle. Shaders compile asynchronously. One
+  render loop drives everything (no React state per frame). Particle motion runs entirely in the vertex shader.
+  Foliage is instanced (about 40 draw calls per frame in all). The device-pixel ratio is capped (1.75 desktop, 1.5
+  phones) and stepped down automatically if frames slow, then particles, foliage and bloom are shed. Rendering pauses
+  while the tab is hidden. Numbers are in `reference/perf-notes.md`.
+- **Device tiers** (`quality.ts`): 60k particles on strong desktop GPUs, 40k on mid-range, 18k and 8k below that.
+  Tiers 0–1 skip the post pass. Software renderers (SwiftShader, llvmpipe) and browsers without WebGL get the static
   CSS background, with all content intact.
 - **Accessibility**: semantic headings and landmarks, a skip link, keyboard-reachable cards, a native `<dialog>` drawer
   (focus trap, Esc to close, focus returned to the card), visible focus rings, and a live region for the copy-email
@@ -100,9 +109,26 @@ build/plugins.ts         noscript generator, dev-only OG capture endpoint
 | `?tier=0` … `?tier=3` | Force a quality tier (also forces the 3D scene on) |
 | `?webgl=0` | Show the no-WebGL fallback |
 | `?motion=reduce` | Behave as if `prefers-reduced-motion` is set |
+| `?perf` | Frame-time overlay (fps, worst frame, draw calls, DPR); exposes `window.__perf` and `window.__scene` |
+| `?clean` | Hide the UI and show the scene only (for reference captures) |
+
+### Colour and contrast
+
+The UI has a day palette and a night palette. Each colour token in `:root` (`src/styles.css`) is a day/night pair
+mixed by `--n`, which the render loop sets from the same night value that drives the scene lighting.
+
+After changing a colour token, or after a scene change that makes the backdrop darker or brighter:
+
+1. If the scene changed, re-measure the backdrop behind the panels. Run `npm run dev`, open `/?perf`, and in the
+   console run `const m = await import('/scripts/measure-backdrops.js'); await m.panels()`. Toggle the night
+   light-show and run it again. Copy the darkest and brightest values into `BACKDROPS` in `scripts/contrast.mjs`.
+2. Copy any changed token values into `T` in `scripts/contrast.mjs`.
+3. Run `npm run contrast`. It checks every text colour against every surface composited over the measured scene, in
+   both modes, and fails below WCAG AA (4.5:1).
 
 ### Regenerating the OG image
 
 With `npm run dev` running, the dev server accepts a PNG data URL at `POST /__og-capture` and writes it to
-`public/og.png`. In the browser console, `window.__scene.capture(1200, 630)` renders the current view at that size
-(`window.__scene` is only exposed in dev). The committed image was captured this way and converted to JPEG.
+`public/og.png` (or to `reference/compare/<name>.png` with `?name=<name>`). In the browser console,
+`window.__scene.capture(1200, 630)` renders the current view at that size (`window.__scene` is exposed in dev and
+with `?perf`). The committed image was captured this way and converted to JPEG.

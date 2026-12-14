@@ -23,7 +23,7 @@ export default function Contact() {
             <span className="idx">07</span> Contact
           </Item>
           <Item as="h2">
-            <span id="contact-title">Let’s build something.</span>
+            <span id="contact-title">Let’s <em>build</em> something.</span>
           </Item>
           <Item as="p" className="muted">
             Open to research collaborations and internships in ML, AI safety and systems engineering.

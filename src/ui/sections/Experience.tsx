@@ -40,7 +40,7 @@ export default function Experience() {
             <span className="idx">03</span> Experience
           </Item>
           <Item as="h2">
-            <span id="experience-title">Where I’ve worked</span>
+            <span id="experience-title">Where I’ve <em>worked</em></span>
           </Item>
           <ol className="timeline">
             {experience.map((g, gi) => (

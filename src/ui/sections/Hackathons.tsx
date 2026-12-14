@@ -12,7 +12,7 @@ export default function Hackathons({ onOpen }: { onOpen: (e: Entry, from: HTMLEl
           </Item>
           <Item as="h2">
             <span id="hackathons-title" style={{ marginBottom: 0 }}>
-              Built in a weekend, measured properly
+              Built in a <em>weekend</em>, measured properly
             </span>
           </Item>
         </Reveal>
