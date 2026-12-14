@@ -1,28 +1,163 @@
-import { useCallback, useRef } from 'react'
-import { sections } from './content/portfolio'
+import { MotionConfig } from 'framer-motion'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { profile, sections, type Entry } from './content/portfolio'
+import { usePrefersReducedMotion } from './lib/usePrefersReducedMotion'
 import { useScrollBeat } from './lib/useScrollBeat'
+import { webglAvailable } from './scene/quality'
 import type { VortexScene } from './scene/VortexScene'
-import SceneCanvas from './ui/SceneCanvas'
+import Drawer from './ui/Drawer'
+import Header from './ui/Header'
+import ProgressNav from './ui/ProgressNav'
+import About from './ui/sections/About'
+import Contact from './ui/sections/Contact'
+import Experience from './ui/sections/Experience'
+import Hackathons from './ui/sections/Hackathons'
+import Hero from './ui/sections/Hero'
+import Leadership from './ui/sections/Leadership'
+import Projects from './ui/sections/Projects'
+import Research from './ui/sections/Research'
+
+const SceneCanvas = lazy(() => import('./ui/SceneCanvas'))
 
 const ids = sections.map((s) => s.id)
+/** The light-show fades in on the way to Contact (beat 7). */
+const autoNight = (b: number) => Math.min(1, Math.max(0, (b - 6.35) / 0.6))
+
+/** Clicks on these never trigger a background splash. */
+const INTERACTIVE = 'a, button, input, summary, details, dialog, .panel, .card, .panel-lite, .site-header, .progress'
 
 export default function App() {
+  const reducedMotion = usePrefersReducedMotion()
+  const [webgl] = useState(() => typeof window !== 'undefined' && webglAvailable())
+  const [sceneFailed, setSceneFailed] = useState(false)
   const scene = useRef<VortexScene | null>(null)
-  const onBeat = useCallback((b: number) => {
-    scene.current?.setBeat(b)
-    scene.current?.setNightTarget(Math.min(1, Math.max(0, (b - 6.35) / 0.6)))
+  const beatRef = useRef(0)
+  const [nightOverride, setNightOverride] = useState<boolean | null>(null)
+  const [autoIsNight, setAutoIsNight] = useState(false)
+  const [sound, setSound] = useState(false)
+  const [drawer, setDrawer] = useState<Entry | null>(null)
+  const opener = useRef<HTMLElement | null>(null)
+
+  const night = nightOverride ?? autoIsNight
+  const nightOverrideRef = useRef(nightOverride)
+  nightOverrideRef.current = nightOverride
+
+  const applyNight = useCallback((b: number) => {
+    const o = nightOverrideRef.current
+    scene.current?.setNightTarget(o === null ? autoNight(b) : o ? 1 : 0)
   }, [])
-  useScrollBeat(ids, onBeat)
+
+  const onBeat = useCallback(
+    (b: number) => {
+      beatRef.current = b
+      scene.current?.setBeat(b)
+      applyNight(b)
+      setAutoIsNight(autoNight(b) > 0.5)
+    },
+    [applyNight],
+  )
+  const active = useScrollBeat(ids, onBeat)
+
+  useEffect(() => applyNight(beatRef.current), [nightOverride, applyNight])
+
+  const onScene = useCallback(
+    (s: VortexScene | null) => {
+      scene.current = s
+      if (s) {
+        s.snapBeat(beatRef.current)
+        applyNight(beatRef.current)
+      }
+    },
+    [applyNight],
+  )
+
+  // Pointer moves the water; clicks / taps on empty space splash.
+  useEffect(() => {
+    const move = (e: PointerEvent) => scene.current?.pointerMove(e.clientX, e.clientY)
+    const leave = () => scene.current?.pointerLeave()
+    const click = (e: MouseEvent) => {
+      const t = e.target as Element | null
+      if (t?.closest(INTERACTIVE)) return
+      scene.current?.splashAt(e.clientX, e.clientY)
+    }
+    window.addEventListener('pointermove', move, { passive: true })
+    document.documentElement.addEventListener('pointerleave', leave)
+    window.addEventListener('blur', leave)
+    window.addEventListener('click', click)
+    return () => {
+      window.removeEventListener('pointermove', move)
+      document.documentElement.removeEventListener('pointerleave', leave)
+      window.removeEventListener('blur', leave)
+      window.removeEventListener('click', click)
+    }
+  }, [])
+
+  const go = useCallback(
+    (id: string) => {
+      const el = document.getElementById(id)
+      if (!el) return
+      const top = id === 'hero' ? 0 : el.offsetTop + el.offsetHeight / 2 - window.innerHeight / 2
+      window.scrollTo({ top: Math.max(0, top), behavior: reducedMotion ? 'auto' : 'smooth' })
+      // Move focus for keyboard and screen-reader users without a second jump.
+      const heading = el.querySelector<HTMLElement>('h1, h2')
+      if (heading) {
+        heading.setAttribute('tabindex', '-1')
+        heading.focus({ preventScroll: true })
+      }
+    },
+    [reducedMotion],
+  )
+
+  const openEntry = useCallback((e: Entry, from: HTMLElement) => {
+    opener.current = from
+    setDrawer(e)
+  }, [])
+  const closeEntry = useCallback(() => {
+    setDrawer(null)
+    opener.current?.focus({ preventScroll: true })
+  }, [])
+
+  const show3d = webgl && !sceneFailed
+
   return (
-    <>
-      <SceneCanvas reducedMotion={false} onScene={(s) => (scene.current = s)} />
-      <main style={{ position: 'relative' }}>
-        {sections.map((s) => (
-          <section key={s.id} id={s.id} style={{ minHeight: '130svh', padding: 40 }}>
-            <h2>{s.label}</h2>
-          </section>
-        ))}
+    <MotionConfig reducedMotion="user">
+      <a className="skip-link" href="#content">
+        Skip to content
+      </a>
+      <div className="backdrop" aria-hidden="true" />
+      {show3d && (
+        <Suspense fallback={null}>
+          <SceneCanvas reducedMotion={reducedMotion} onScene={onScene} onFail={() => setSceneFailed(true)} />
+        </Suspense>
+      )}
+      <div className="scrim" aria-hidden="true" />
+      <Header
+        night={night}
+        onToggleNight={() => setNightOverride(!night)}
+        sound={sound}
+        onToggleSound={() => setSound((s) => !s)}
+        showSceneControls={show3d}
+        go={go}
+      />
+      <ProgressNav active={active} go={go} />
+      <main id="content">
+        <Hero go={go} />
+        <About />
+        <Research />
+        <Experience />
+        <Hackathons onOpen={openEntry} />
+        <Projects onOpen={openEntry} />
+        <Leadership />
+        <Contact />
       </main>
-    </>
+      <div className="outro" aria-hidden="true" />
+      <footer className="site-footer">
+        <p>
+          © {new Date().getFullYear()} {profile.name}. Built with React and Three.js.
+        </p>
+        <p>The background is a procedural scene inspired by an indoor rain vortex: no photos, no downloaded models.</p>
+      </footer>
+      <Drawer entry={drawer} onClose={closeEntry} />
+    </MotionConfig>
   )
 }
