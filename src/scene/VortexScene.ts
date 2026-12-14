@@ -33,6 +33,7 @@ export class VortexScene {
   private u = createSharedUniforms()
   private rig: CameraRig
   private clock = new THREE.Clock()
+  private smoothDt = 1 / 60
   private raf = 0
   private running = false
   private disposed = false
@@ -373,8 +374,14 @@ export class VortexScene {
     if (!this.running) return
     this.raf = requestAnimationFrame(this.frame)
     const rawDt = Math.min(this.clock.getDelta(), 0.1)
+    // Animation clock: rAF deltas jitter by a few ms even at a steady 60 Hz,
+    // which made the fast-moving water and droplets judder. Every shader
+    // animation reads uTime, so smoothing dt here smooths all of them. Real
+    // hitches (> 2x the average) pass through so time doesn't fall behind.
+    this.smoothDt += (rawDt - this.smoothDt) * 0.1
+    const animDt = rawDt > this.smoothDt * 2 ? rawDt : this.smoothDt
     const timeScale = this.reducedMotion ? 0.3 : 1
-    const dt = rawDt * timeScale
+    const dt = animDt * timeScale
     this.time += dt
     this.u.uTime.value = this.time
 

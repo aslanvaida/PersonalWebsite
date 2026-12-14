@@ -37,7 +37,7 @@ export class Post {
     this.quad.frustumCulled = false
 
     this.bright = new THREE.ShaderMaterial({
-      uniforms: { tScene: { value: null }, uThreshold: { value: 1.35 }, uTexel: { value: new THREE.Vector2() } },
+      uniforms: { tScene: { value: null }, uThreshold: { value: 1.5 }, uTexel: { value: new THREE.Vector2() } },
       vertexShader: FULLSCREEN_VS,
       fragmentShader: /* glsl */ `
         uniform sampler2D tScene;
@@ -45,12 +45,19 @@ export class Post {
         uniform vec2 uTexel;
         varying vec2 vUv;
         void main(){
-          // 4-tap box downsample, then a soft-knee threshold on luminance.
-          vec3 c = texture2D(tScene, vUv + uTexel * vec2(-0.5, -0.5)).rgb
-                 + texture2D(tScene, vUv + uTexel * vec2( 0.5, -0.5)).rgb
-                 + texture2D(tScene, vUv + uTexel * vec2(-0.5,  0.5)).rgb
-                 + texture2D(tScene, vUv + uTexel * vec2( 0.5,  0.5)).rgb;
-          c *= 0.25;
+          // 4-tap downsample with Karis weights (1 / (1 + luma)): an isolated
+          // bright pixel can't dominate its block, which removes the
+          // shimmering 'fireflies' on the splash.
+          vec3 t0 = texture2D(tScene, vUv + uTexel * vec2(-0.5, -0.5)).rgb;
+          vec3 t1 = texture2D(tScene, vUv + uTexel * vec2( 0.5, -0.5)).rgb;
+          vec3 t2 = texture2D(tScene, vUv + uTexel * vec2(-0.5,  0.5)).rgb;
+          vec3 t3 = texture2D(tScene, vUv + uTexel * vec2( 0.5,  0.5)).rgb;
+          vec3 Lw = vec3(0.2126, 0.7152, 0.0722);
+          float w0 = 1.0 / (1.0 + dot(t0, Lw)), w1 = 1.0 / (1.0 + dot(t1, Lw));
+          float w2 = 1.0 / (1.0 + dot(t2, Lw)), w3 = 1.0 / (1.0 + dot(t3, Lw));
+          vec3 c = (t0 * w0 + t1 * w1 + t2 * w2 + t3 * w3) / (w0 + w1 + w2 + w3);
+          // Clamp too: a few very bright pixels otherwise still flicker.
+          c = min(c, vec3(4.0));
           float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
           float k = smoothstep(uThreshold, uThreshold * 1.6, l);
           gl_FragColor = vec4(c * k, 1.0);

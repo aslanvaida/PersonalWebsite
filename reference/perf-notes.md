@@ -126,3 +126,37 @@ Decisions:
   of their cards (whole cards collapse in the vertex shader), which pays for
   the denser near clusters. Mist particles 60k -> 44k on tier 3.
 - Train: 6.1k triangles, 6 shared materials; closest camera pass 6.1 m.
+
+## Round 7: flicker at the base of the falls
+
+Measured with `scripts/flicker.js` `fixed()`: 120 frames at a fixed 1/60 s
+step, DPR locked at 1.5, hero view, crop around the impact zone. "Pops" are
+pixels per frame whose luma second difference (I(t+1) - 2I(t) + I(t-1))
+exceeds 48, i.e. values that jump and come straight back.
+
+| crop / mode   | before: mean | before: pops/frame | after: mean | after: pops/frame |
+|---------------|--------------|--------------------|-------------|-------------------|
+| base, day     | 4.44         | 2927               | 3.51        | 1375              |
+| base, night   | 7.45         | 6630               | 5.53        | 3042              |
+| wider, day    | 4.52         | 7176               | 3.80        | 4249              |
+| wider, night  | 5.50         | 9782               | 4.18        | 4684              |
+
+Four consecutive frames before/after (2x zoom, day and night) are in
+`reference/compare/flicker/`. What remains is the intended downward motion of
+the strands and the night colour bands.
+
+Causes found (hiding layers one at a time: particles removed ~2/3 of pops):
+- Impact spray respawned at full size and opacity; now grows and fades in.
+- Droplets fell ~0.25 m per frame as short sprites capped at 16 px, so they
+  strobed; they are now speed-length streaks (cap 40 px) at lower alpha.
+- The streak texture modulated alpha at the column's grazing edges, where it
+  is minified and scrolls ~12 m/s: a choppy diamond fringe. Modulation now
+  fades out toward the silhouette.
+- A pow-180 sun glint on the rippling basin made single-pixel sparkles that
+  bloom turned into fireflies; the glint is broader and capped, the bloom
+  downsample uses Karis weights, input is clamped at 4 and the threshold is
+  1.5.
+- The transparent basin rim had no renderOrder and could swap with the water;
+  order is now water 1, rim 2, glass 3, falls 4/5, particles 6, glow 7.
+- All water and particle animation reads one uTime; its dt is now smoothed
+  (rAF jitter of a few ms made fast motion judder), hitches pass through.

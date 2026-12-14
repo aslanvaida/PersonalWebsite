@@ -76,7 +76,9 @@ export function createBasin(u: SharedUniforms) {
         float fres = 0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
         // Reflected environment: roof glazing overhead, greenery near the horizon.
         vec3 env = mix(vec3(0.10, 0.22, 0.12), vec3(0.78, 0.88, 0.93), smoothstep(0.05, 0.55, R.y));
-        float glint = pow(max(dot(R, uSunDir), 0.0), 180.0) * 3.0;
+        // Broad, capped glint: a pow-180 highlight on rippling normals made
+        // single-pixel sparkles that flickered under bloom.
+        float glint = min(pow(max(dot(R, uSunDir), 0.0), 60.0) * 0.6, 0.5);
         vec3 dayCol = water * 0.8 + c * vec3(0.05, 0.08, 0.08) + vec3(1.0) * (foam * 0.6 + rings * 0.22) + rip * 0.5;
         dayCol = mix(dayCol, env, fres * (1.0 - foam)) + glint * (1.0 - foam);
         vec3 deep = vec3(0.015, 0.06, 0.11);
@@ -129,6 +131,8 @@ export function createBasin(u: SharedUniforms) {
   })
   const rim = new THREE.Mesh(rimGeo, rimMat)
   rim.position.y = 0.45
+  // Fixed order for the transparent basin layers: water, rim, glass.
+  rim.renderOrder = 2
   group.add(rim)
 
   // ---- Viewing walkway, low glass balustrade and a few tiny visitors.
@@ -161,7 +165,7 @@ export function createBasin(u: SharedUniforms) {
     )
   }
   const balustrade = new THREE.Mesh(glassGeo, glassMat)
-  balustrade.renderOrder = 2
+  balustrade.renderOrder = 3
   // Round stainless handrail and base shoe, with slim posts between panes.
   const railGeo = new THREE.TorusGeometry(railR, 0.055, 12, 256)
   railGeo.rotateX(Math.PI / 2)

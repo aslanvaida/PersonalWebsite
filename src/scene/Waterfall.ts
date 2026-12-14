@@ -102,10 +102,14 @@ export function createWaterfall(u: SharedUniforms, segments: [number, number]) {
       // the silhouette edges thin out so the trees behind show through, but
       // the outline of the column stays well defined.
       float body = smoothstep(0.06, 0.55, facing);
-      float alpha = mix(0.12, 0.85, body) * (0.5 + 0.5 * streak) * (1.0 - uLayer * 0.3);
+      // Streak texture modulates alpha only where the sheet faces the
+      // camera. At grazing angles the texture is heavily minified and
+      // scrolls ~12 m/s, which made a choppy diamond fringe on the outline.
+      float streakA = mix(0.72, 0.5 + 0.5 * streak, smoothstep(0.2, 0.65, facing));
+      float alpha = mix(0.12, 0.85, body) * streakA * (1.0 - uLayer * 0.3);
       alpha *= smoothstep(${(WORLD.fallTop + 0.2).toFixed(1)}, ${(WORLD.fallTop - 1.2).toFixed(1)}, y);
       // Lower fifth breaks up into the mist cloud (particles take over).
-      alpha *= smoothstep(2.0, 11.0, y + streak * 4.0);
+      alpha *= smoothstep(2.0, 11.0, y + streak * 4.0 * smoothstep(0.2, 0.65, facing));
 
       vec3 day = mix(uThin, uEdge, smoothstep(0.1, 0.7, body));
       day = mix(day, uCore, smoothstep(0.35, 0.95, streak) * body);

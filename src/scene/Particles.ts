@@ -69,9 +69,11 @@ export function createParticles(u: SharedUniforms, count: number) {
           float r = sheetR(y) + (aSeed.y - 0.35) * (0.3 + 2.2 * f * f);
           ang += (aSeed.w - 0.5) * 0.15 * f;
           p = vec3(cos(ang) * r, y, sin(ang) * r);
-          size = 0.07 + 0.07 * aSeed.y;
-          stretch = 2.0 + 3.0 * f;
-          alpha = 0.42 * smoothstep(0.0, 0.03, f) * smoothstep(1.0, 0.94, f);
+          size = 0.06 + 0.06 * aSeed.y;
+          // Streak length tracks fall speed (about one frame of travel), so
+          // fast droplets blur instead of strobing between frames.
+          stretch = 3.0 + 7.0 * f;
+          alpha = 0.3 * smoothstep(0.0, 0.06, f) * smoothstep(1.0, 0.9, f);
         } else if (aType < 1.5) {
           // Spray thrown out where the column hits the basin.
           float life = fract(aSeed.z + uTime * (0.5 + 0.35 * aSeed.w));
@@ -80,9 +82,12 @@ export function createParticles(u: SharedUniforms, count: number) {
           float up = 1.5 + 6.0 * aSeed.w;
           vec3 dir = vec3(cos(ang), 0.0, sin(ang));
           p = dir * (4.6 + sp * tt) + vec3(0.0, 0.2 + up * tt - 0.5 * G * tt * tt, 0.0);
-          size = 0.06 + 0.09 * aSeed.y;
+          // Grow and fade in at respawn, fade out before landing, so the
+          // wrap-around of the stateless lifetime is invisible.
+          float born = smoothstep(0.0, 0.12, life);
+          size = (0.06 + 0.09 * aSeed.y) * (0.4 + 0.6 * born);
           stretch = 1.4;
-          alpha = 0.55 * (1.0 - life) * step(0.0, p.y);
+          alpha = 0.45 * born * (1.0 - life) * smoothstep(0.0, 0.25, p.y);
         } else if (aType < 2.5) {
           // Billowing mist cloud that hides the impact: wider than the
           // column, densest low down, drifting sideways over the basin.
@@ -115,7 +120,8 @@ export function createParticles(u: SharedUniforms, count: number) {
         vec4 mv = viewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
         float px = size * uViewportH * projectionMatrix[1][1] * 0.5 / max(-mv.z, 0.1);
-        float maxPx = mix(16.0, 110.0, isMist) * uPixelRatio;
+        float isDrop = step(aType, 0.5);
+        float maxPx = mix(mix(16.0, 40.0, isDrop), 110.0, isMist) * uPixelRatio;
         gl_PointSize = clamp(px * stretch, 0.0, maxPx);
         // Sub-pixel points fade instead of shimmering.
         alpha *= clamp(px * stretch, 0.0, 1.0);
