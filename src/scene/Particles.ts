@@ -1,0 +1,146 @@
+import * as THREE from 'three'
+import { GLSL_COMMON, MAX_SPLASH, WORLD, type SharedUniforms } from './shared'
+import { SHEET_RADIUS_GLSL } from './Waterfall'
+
+/**
+ * GPU particle system: every particle's motion is an analytic function of
+ * time and a per-particle seed, evaluated in the vertex shader. No CPU
+ * updates and no buffer uploads after creation.
+ *
+ * Types: 0 falling droplets/streaks, 1 impact spray, 2 mist, 3 click splash.
+ */
+export function createParticles(u: SharedUniforms, count: number) {
+  const mix = [0.64, 0.27, 0.025, 0.065]
+  const seeds = new Float32Array(count * 4)
+  const types = new Float32Array(count)
+  const positions = new Float32Array(count * 3) // unused; required by Points
+  let k = 0
+  for (let t = 0; t < 4; t++) {
+    const n = t === 3 ? count - k : Math.round(count * mix[t])
+    for (let i = 0; i < n && k < count; i++, k++) {
+      types[k] = t
+      seeds[k * 4] = Math.random()
+      seeds[k * 4 + 1] = Math.random()
+      seeds[k * 4 + 2] = Math.random()
+      seeds[k * 4 + 3] = Math.random()
+    }
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 4))
+  geo.setAttribute('aType', new THREE.BufferAttribute(types, 1))
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20, 0), 60)
+
+  const mat = new THREE.ShaderMaterial({
+    // More particles = more overdraw; keep total brightness roughly constant across tiers.
+    uniforms: { ...u, uAlphaScale: { value: THREE.MathUtils.clamp(Math.sqrt(45_000 / count), 0.5, 1.15) } },
+    transparent: true,
+    depthWrite: false,
+    vertexShader: /* glsl */ `
+      ${GLSL_COMMON}
+      ${SHEET_RADIUS_GLSL}
+      uniform float uViewportH;
+      uniform float uPixelRatio;
+      uniform float uAlphaScale;
+      attribute vec4 aSeed;
+      attribute float aType;
+      varying float vAlpha;
+      varying float vStretch;
+      varying vec3 vColor;
+      const float H = ${WORLD.fallTop.toFixed(1)};
+      const float G = 9.8;
+      void main(){
+        vec3 p;
+        float size;
+        float alpha;
+        float stretch = 1.0;
+        float ang = aSeed.x * 6.28318;
+        vec3 dayCol = vec3(0.93, 0.98, 1.0);
+
+        if (aType < 0.5) {
+          // Droplets and streaks riding the falling sheet.
+          float f = fract(aSeed.z + uTime * (0.15 + 0.07 * aSeed.w));
+          float y = H - H * pow(f, 1.4);
+          float r = sheetR(y) + (aSeed.y - 0.5) * (0.35 + 1.4 * f * f);
+          ang += (aSeed.w - 0.5) * 0.15 * f;
+          p = vec3(cos(ang) * r, y, sin(ang) * r);
+          size = 0.07 + 0.07 * aSeed.y;
+          stretch = 2.0 + 3.0 * f;
+          alpha = 0.42 * smoothstep(0.0, 0.03, f) * smoothstep(1.0, 0.94, f);
+        } else if (aType < 1.5) {
+          // Spray thrown out where the column hits the basin.
+          float life = fract(aSeed.z + uTime * (0.5 + 0.35 * aSeed.w));
+          float tt = life * 1.3;
+          float sp = 1.5 + 5.5 * aSeed.y * aSeed.y;
+          float up = 1.5 + 6.0 * aSeed.w;
+          vec3 dir = vec3(cos(ang), 0.0, sin(ang));
+          p = dir * (4.3 + sp * tt) + vec3(0.0, 0.2 + up * tt - 0.5 * G * tt * tt, 0.0);
+          size = 0.06 + 0.09 * aSeed.y;
+          stretch = 1.4;
+          alpha = 0.55 * (1.0 - life) * step(0.0, p.y);
+        } else if (aType < 2.5) {
+          // Slow mist ring rising off the basin.
+          float life = fract(aSeed.z + uTime * 0.03 * (0.5 + aSeed.w));
+          float r = 4.2 + 8.5 * aSeed.y + life * 2.5;
+          float a2 = ang + uTime * 0.07 * (0.3 + aSeed.w);
+          p = vec3(cos(a2) * r, 0.3 + life * (4.0 + 12.0 * aSeed.w * aSeed.w), sin(a2) * r);
+          size = 1.6 + 2.4 * aSeed.w;
+          alpha = 0.075 * sin(life * 3.14159);
+          dayCol = vec3(0.96, 0.99, 1.0);
+        } else {
+          // Click / tap splash bursts.
+          int slot = int(mod(floor(aSeed.z * 997.0), ${MAX_SPLASH.toFixed(1)}));
+          vec4 s = uSplash[slot];
+          float age = uTime - s.w;
+          float live = step(0.0, age) * step(age, 1.7);
+          vec3 dir = normalize(vec3(cos(ang), 0.5 + 1.6 * aSeed.y, sin(ang)));
+          float sp = 3.5 + 7.5 * aSeed.w;
+          p = s.xyz + dir * sp * age + vec3(0.0, -0.5 * G * age * age, 0.0);
+          size = (0.08 + 0.12 * aSeed.y) * live;
+          stretch = 1.3;
+          alpha = 0.9 * (1.0 - age / 1.7) * live * step(-0.3, p.y);
+        }
+
+        float isMist = step(1.5, aType) * step(aType, 2.5);
+        p += pointerPush(p, mix(2.6, 4.5, isMist), mix(1.8, 3.0, isMist));
+
+        vec4 mv = viewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        float px = size * uViewportH * projectionMatrix[1][1] * 0.5 / max(-mv.z, 0.1);
+        float maxPx = mix(36.0, 140.0, isMist) * uPixelRatio;
+        gl_PointSize = clamp(px * stretch, 0.0, maxPx);
+        // Sub-pixel points fade instead of shimmering.
+        alpha *= clamp(px * stretch, 0.0, 1.0);
+        vStretch = stretch;
+        vAlpha = alpha * mix(uAlphaScale, 1.0, step(2.5, aType));
+        vec3 night = showColor(p.y + aSeed.x * 6.0) * mix(0.95, 0.6, isMist);
+        vColor = mix(dayCol, night, uNight);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying float vAlpha;
+      varying float vStretch;
+      varying vec3 vColor;
+      void main(){
+        vec2 c = gl_PointCoord - 0.5;
+        c.x *= vStretch;
+        float m = smoothstep(0.5, 0.0, length(c));
+        float a = vAlpha * m;
+        if (a < 0.004) discard;
+        gl_FragColor = vec4(vColor, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  })
+
+  const points = new THREE.Points(geo, mat)
+  points.renderOrder = 6
+  return {
+    object: points,
+    dispose() {
+      geo.dispose()
+      mat.dispose()
+    },
+  }
+}

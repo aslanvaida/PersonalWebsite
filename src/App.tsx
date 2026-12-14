@@ -1,15 +1,13 @@
-import { profile, sections } from './content/portfolio'
+import { profile } from './content/portfolio'
+import SceneCanvas from './ui/SceneCanvas'
 
 export default function App() {
   return (
-    <main>
-      <h1>{profile.name}</h1>
-      <p>{profile.tagline}</p>
-      <ul>
-        {sections.map((s) => (
-          <li key={s.id}>{s.label}</li>
-        ))}
-      </ul>
-    </main>
+    <>
+      <SceneCanvas reducedMotion={false} />
+      <main style={{ position: 'relative', padding: 40 }}>
+        <h1>{profile.name}</h1>
+      </main>
+    </>
   )
 }

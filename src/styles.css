@@ -3,3 +3,5 @@
   --ink: #eef7f7;
 }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Inter Variable', system-ui, sans-serif; }
+.scene-canvas { position: fixed; inset: 0; width: 100vw; height: 100svh; display: block; opacity: 0; transition: opacity 1.2s ease; }
+.scene-canvas.is-ready { opacity: 1; }

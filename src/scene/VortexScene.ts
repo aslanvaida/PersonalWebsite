@@ -1,0 +1,329 @@
+import * as THREE from 'three'
+import { createBasin } from './Basin'
+import { CameraRig } from './CameraRig'
+import { createLightShow } from './LightShow'
+import { createOculus } from './Oculus'
+import { createParticles } from './Particles'
+import type { Quality } from './quality'
+import { createSharedUniforms, MAX_SPLASH, WORLD } from './shared'
+import { createEnvironment, createSky } from './Sky'
+import { createTerraces } from './Terraces'
+import { createWaterfall } from './Waterfall'
+
+export type SceneOptions = {
+  quality: Quality
+  reducedMotion: boolean
+  /** Called once the first frame has been drawn (used to fade the canvas in). */
+  onReady?: () => void
+}
+
+/**
+ * Owns the renderer, the scene graph and the render loop. React talks to it
+ * through a handful of imperative methods; it never re-renders React.
+ */
+export class VortexScene {
+  private renderer: THREE.WebGLRenderer
+  private scene = new THREE.Scene()
+  private camera: THREE.PerspectiveCamera
+  private u = createSharedUniforms()
+  private rig: CameraRig
+  private clock = new THREE.Clock()
+  private raf = 0
+  private running = false
+  private disposed = false
+  private time = 0
+  private quality: Quality
+  private reducedMotion: boolean
+  private onReady?: () => void
+  private readyFired = false
+
+  // Scroll beat: goal from the page, actual eased in the loop.
+  private beatGoal = 0
+  private beat = 0
+
+  // Day / night
+  private nightGoal = 0
+  private night = 0
+  private glitch = 0
+
+  // Pointer
+  private ndc = new THREE.Vector2(9, 9)
+  private pointerActive = false
+  private lastPointerWorld = new THREE.Vector3()
+  private pointerVel = new THREE.Vector3()
+  private push = 0
+  private raycaster = new THREE.Raycaster()
+  private splashSlot = 0
+
+  // Adaptive resolution
+  private dpr: number
+  private frameTimes: number[] = []
+  private upgrades = 0
+  private lastAdjust = 0
+
+  private parts: { dispose(): void }[] = []
+  private oculus: ReturnType<typeof createOculus>
+  private terraces: ReturnType<typeof createTerraces>
+  private lights: ReturnType<typeof createLightShow>
+  private envTarget: THREE.WebGLRenderTarget
+  private basinWater: THREE.Mesh
+
+  private canvas: HTMLCanvasElement
+
+  constructor(canvas: HTMLCanvasElement, opts: SceneOptions) {
+    this.canvas = canvas
+    this.quality = opts.quality
+    this.reducedMotion = opts.reducedMotion
+    this.onReady = opts.onReady
+
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: this.quality.tier >= 2,
+      powerPreference: 'high-performance',
+      stencil: false,
+      alpha: false,
+    })
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.quality.dprCap)
+    this.renderer.setPixelRatio(this.dpr)
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+    this.renderer.toneMappingExposure = 1.18
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace
+
+    this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 900)
+    this.rig = new CameraRig(this.camera)
+
+    this.envTarget = createEnvironment(this.renderer)
+    const env = this.envTarget.texture
+    this.scene.environment = env
+
+    const sky = createSky(this.u)
+    this.scene.add(sky)
+    this.parts.push({ dispose: () => (sky.geometry.dispose(), (sky.material as THREE.Material).dispose()) })
+
+    this.oculus = createOculus(env, this.quality.domeRings)
+    this.scene.add(this.oculus.group)
+    this.parts.push(this.oculus)
+
+    this.terraces = createTerraces(this.u, env, { bushes: this.quality.bushes, trees: this.quality.trees })
+    this.scene.add(this.terraces.group)
+    this.parts.push(this.terraces)
+
+    const basin = createBasin(this.u)
+    this.basinWater = basin.water
+    this.scene.add(basin.group)
+    this.parts.push(basin)
+
+    const falls = createWaterfall(this.u, this.quality.sheetSegments)
+    falls.setGlowVisible(this.quality.bloom)
+    this.scene.add(falls.group)
+    this.parts.push(falls)
+
+    const particles = createParticles(this.u, this.quality.particles)
+    this.scene.add(particles.object)
+    this.parts.push(particles)
+
+    this.lights = createLightShow(this.renderer, this.scene, this.camera, this.u)
+
+    this.resize()
+    window.addEventListener('resize', this.resize)
+    document.addEventListener('visibilitychange', this.onVisibility)
+    this.start()
+  }
+
+  // ---------- public API ----------
+
+  /** Continuous section beat (0 = hero … 7 = contact) from the page scroll. */
+  setBeat(b: number) {
+    this.beatGoal = b
+  }
+
+  /** Jump without easing (initial load, reduced motion). */
+  snapBeat(b: number) {
+    this.beatGoal = this.beat = b
+  }
+
+  setNightTarget(v: number) {
+    this.nightGoal = THREE.MathUtils.clamp(v, 0, 1)
+  }
+
+  setReducedMotion(v: boolean) {
+    this.reducedMotion = v
+  }
+
+  pointerMove(clientX: number, clientY: number) {
+    const r = this.canvas.getBoundingClientRect()
+    this.ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1)
+    this.pointerActive = true
+  }
+
+  pointerLeave() {
+    this.pointerActive = false
+  }
+
+  /** Splash where the pointer ray meets the basin, otherwise on the falls. */
+  splashAt(clientX: number, clientY: number) {
+    this.pointerMove(clientX, clientY)
+    this.raycaster.setFromCamera(this.ndc, this.camera)
+    const hits = this.raycaster.intersectObject(this.basinWater, false)
+    let pos: THREE.Vector3
+    if (hits.length) pos = hits[0].point.clone().setY(0.3)
+    else {
+      // Closest point on the falls axis to the ray, pushed out to the sheet surface.
+      const ray = this.raycaster.ray
+      const axisPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(
+        new THREE.Vector3(ray.direction.x, 0, ray.direction.z).normalize().negate(),
+        new THREE.Vector3(0, 0, 0),
+      )
+      const p = new THREE.Vector3()
+      if (!ray.intersectPlane(axisPlane, p)) return
+      p.y = THREE.MathUtils.clamp(p.y, 1, WORLD.fallTop - 2)
+      const horiz = new THREE.Vector3(p.x, 0, p.z)
+      if (horiz.length() > 4.2) horiz.setLength(4.2)
+      pos = new THREE.Vector3(horiz.x, p.y, horiz.z)
+    }
+    const s = this.u.uSplash.value[this.splashSlot]
+    s.set(pos.x, pos.y, pos.z, this.time)
+    this.splashSlot = (this.splashSlot + 1) % MAX_SPLASH
+    this.push = Math.min(1, this.push + 0.6)
+  }
+
+  /** Renders one frame at a fixed size and returns it as a PNG data URL (OG image capture). */
+  capture(width: number, height: number): string {
+    const prev = new THREE.Vector2()
+    this.renderer.getSize(prev)
+    const prevDpr = this.renderer.getPixelRatio()
+    this.renderer.setPixelRatio(1)
+    this.renderer.setSize(width, height, false)
+    this.camera.aspect = width / height
+    this.camera.updateProjectionMatrix()
+    this.u.uViewportH.value = height
+    this.lights.render()
+    const url = this.renderer.domElement.toDataURL('image/png')
+    this.renderer.setPixelRatio(prevDpr)
+    this.resize()
+    return url
+  }
+
+  dispose() {
+    this.disposed = true
+    this.stop()
+    window.removeEventListener('resize', this.resize)
+    document.removeEventListener('visibilitychange', this.onVisibility)
+    this.parts.forEach((p) => p.dispose())
+    this.lights.dispose()
+    this.envTarget.dispose()
+    this.renderer.dispose()
+  }
+
+  // ---------- internals ----------
+
+  private start() {
+    if (this.running || this.disposed) return
+    this.running = true
+    this.clock.getDelta()
+    this.raf = requestAnimationFrame(this.frame)
+  }
+
+  private stop() {
+    this.running = false
+    cancelAnimationFrame(this.raf)
+  }
+
+  private onVisibility = () => {
+    if (document.hidden) this.stop()
+    else this.start()
+  }
+
+  private resize = () => {
+    const w = this.canvas.clientWidth || window.innerWidth
+    const h = this.canvas.clientHeight || window.innerHeight
+    this.renderer.setPixelRatio(this.dpr)
+    this.renderer.setSize(w, h, false)
+    this.camera.aspect = w / h
+    this.camera.updateProjectionMatrix()
+    this.rig.setAspect(w / h)
+    this.u.uViewportH.value = h * this.dpr
+    this.u.uPixelRatio.value = this.dpr
+  }
+
+  private adaptResolution(dt: number) {
+    this.frameTimes.push(dt)
+    if (this.frameTimes.length < 90) return
+    const avg = this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length
+    this.frameTimes.length = 0
+    const now = this.time
+    if (now - this.lastAdjust < 2) return
+    if (avg > 1 / 50 && this.dpr > 0.75) {
+      this.dpr = Math.max(0.75, this.dpr - 0.25)
+      this.lastAdjust = now
+      this.resize()
+    } else if (avg < 1 / 58 && this.upgrades < 2 && this.dpr < Math.min(window.devicePixelRatio || 1, this.quality.dprCap)) {
+      this.dpr = Math.min(this.dpr + 0.25, this.quality.dprCap)
+      this.upgrades++
+      this.lastAdjust = now
+      this.resize()
+    }
+  }
+
+  private updatePointer(dt: number) {
+    if (this.pointerActive) {
+      this.raycaster.setFromCamera(this.ndc, this.camera)
+      const { origin, direction } = this.raycaster.ray
+      this.u.uRayO.value.copy(origin)
+      this.u.uRayD.value.copy(direction)
+      // A point on the ray at the falls' depth tracks pointer velocity for the wake.
+      const depth = origin.distanceTo(new THREE.Vector3(0, origin.y, 0))
+      const p = origin.clone().addScaledVector(direction, depth)
+      if (dt > 0) {
+        const v = p.clone().sub(this.lastPointerWorld).divideScalar(dt)
+        if (v.length() < 400) this.pointerVel.lerp(v, 0.25)
+      }
+      this.lastPointerWorld.copy(p)
+      const speed = this.pointerVel.length()
+      this.push = Math.min(1, Math.max(this.push, 0.35) + speed * dt * 0.08)
+    }
+    // Wake: push decays smoothly after the pointer stops or leaves.
+    this.push *= Math.exp(-dt * (this.pointerActive ? 1.2 : 2.5))
+    this.pointerVel.multiplyScalar(Math.exp(-dt * 3))
+    this.u.uPush.value = this.push
+    this.u.uPointerVel.value.copy(this.pointerVel)
+  }
+
+  private frame = () => {
+    if (!this.running) return
+    this.raf = requestAnimationFrame(this.frame)
+    const rawDt = Math.min(this.clock.getDelta(), 0.1)
+    const timeScale = this.reducedMotion ? 0.3 : 1
+    const dt = rawDt * timeScale
+    this.time += dt
+    this.u.uTime.value = this.time
+
+    // Skill convention: frame-rate-independent eased scroll.
+    const k = 1 - Math.pow(1 - 0.14, rawDt * 60)
+    const diff = this.beatGoal - this.beat
+    this.beat = Math.abs(diff) > 0.00015 ? this.beat + diff * k : this.beatGoal
+
+    this.night += (this.nightGoal - this.night) * (1 - Math.exp(-rawDt * 1.6))
+    this.u.uNight.value = this.night
+
+    // Research beat (2) briefly perturbs the water like an adversarial attack.
+    const g = this.reducedMotion ? 0 : Math.max(0, 1 - Math.abs(this.beat - 2) / 0.35)
+    const flicker = 0.75 + 0.25 * Math.sin(this.time * 23) * Math.sin(this.time * 7.1)
+    this.glitch += (g * flicker - this.glitch) * (1 - Math.exp(-rawDt * 10))
+    this.u.uGlitch.value = this.glitch
+
+    this.rig.update(this.beat, this.time, this.reducedMotion)
+    this.updatePointer(rawDt)
+    this.lights.update(this.night, rawDt)
+    this.oculus.update(this.night)
+    this.terraces.update(this.night)
+
+    this.lights.render()
+    this.adaptResolution(rawDt)
+
+    if (!this.readyFired) {
+      this.readyFired = true
+      this.onReady?.()
+    }
+  }
+}

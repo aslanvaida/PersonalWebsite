@@ -1,0 +1,51 @@
+import { useEffect, useRef, useState } from 'react'
+import type { VortexScene } from '../scene/VortexScene'
+import { detectQuality } from '../scene/quality'
+
+type Props = {
+  reducedMotion: boolean
+  onScene?: (scene: VortexScene | null) => void
+  onFail?: () => void
+}
+
+/** Fixed full-viewport canvas. The Three.js scene is code-split and loaded lazily. */
+export default function SceneCanvas({ reducedMotion, onScene, onFail }: Props) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const sceneRef = useRef<VortexScene | null>(null)
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    const canvas = canvasRef.current
+    if (!canvas) return
+    import('../scene/VortexScene')
+      .then(({ VortexScene }) => {
+        if (cancelled) return
+        const scene = new VortexScene(canvas, {
+          quality: detectQuality(),
+          reducedMotion,
+          onReady: () => setReady(true),
+        })
+        sceneRef.current = scene
+        if (import.meta.env.DEV) (window as unknown as { __scene?: VortexScene }).__scene = scene
+        onScene?.(scene)
+      })
+      .catch((err) => {
+        console.warn('WebGL scene unavailable, using static background.', err)
+        onFail?.()
+      })
+    return () => {
+      cancelled = true
+      sceneRef.current?.dispose()
+      sceneRef.current = null
+      onScene?.(null)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    sceneRef.current?.setReducedMotion(reducedMotion)
+  }, [reducedMotion])
+
+  return <canvas ref={canvasRef} className={`scene-canvas${ready ? ' is-ready' : ''}`} aria-hidden="true" tabIndex={-1} />
+}
