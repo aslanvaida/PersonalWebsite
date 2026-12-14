@@ -23,8 +23,8 @@
    it from the same smoothed value that drives the lighting, so the UI palette
    fades with the scene. Every colour token is a day/night pair mixed by it. */
 :root {
-  --n: 0;
-  --nt: 0;
+  --n: 1;
+  --nt: 1;
   --np: calc(var(--n) * 100%);
   --ntp: calc(var(--nt) * 100%);
 

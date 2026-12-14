@@ -3,7 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { profile, sections, type Entry } from './content/portfolio'
 import { AmbientSound } from './lib/ambientSound'
 import { usePrefersReducedMotion } from './lib/usePrefersReducedMotion'
-import { setPaletteNight } from './lib/palette'
+import { readNightMode, setPaletteNight, writeNightMode } from './lib/palette'
 import { useScrollBeat } from './lib/useScrollBeat'
 import { isSoftwareRenderer, webglAvailable } from './scene/quality'
 import type { VortexScene } from './scene/VortexScene'
@@ -23,8 +23,8 @@ const SceneCanvas = lazy(() => import('./ui/SceneCanvas'))
 
 const ids = sections.map((s) => s.id)
 const YEAR = new Date().getFullYear()
-/** The light-show fades in on the way to Contact (beat 7). */
-const autoNight = (b: number) => Math.min(1, Math.max(0, (b - 6.35) / 0.6))
+/** Night is the main look; the light-show peaks on the way to Contact (beat 7). */
+const showPeak = (b: number) => Math.min(1, Math.max(0, (b - 6.35) / 0.6))
 
 /** Clicks on these never trigger a background splash. */
 const INTERACTIVE = 'a, button, input, summary, details, dialog, .panel, .card, .panel-lite, .site-header, .progress'
@@ -42,45 +42,43 @@ export default function App() {
   const [sceneFailed, setSceneFailed] = useState(false)
   const scene = useRef<VortexScene | null>(null)
   const beatRef = useRef(0)
-  const [nightOverride, setNightOverride] = useState<boolean | null>(null)
-  const [autoIsNight, setAutoIsNight] = useState(false)
+  const [night, setNight] = useState(readNightMode)
   const [sound, setSound] = useState(false)
   const [drawer, setDrawer] = useState<Entry | null>(null)
   const opener = useRef<HTMLElement | null>(null)
 
-  const night = nightOverride ?? autoIsNight
-  const nightOverrideRef = useRef(nightOverride)
+  const nightRef = useRef(night)
   useLayoutEffect(() => {
-    nightOverrideRef.current = nightOverride
-  }, [nightOverride])
+    nightRef.current = night
+  }, [night])
 
   const applyNight = useCallback((b: number) => {
-    const o = nightOverrideRef.current
-    const target = o === null ? autoNight(b) : o ? 1 : 0
+    const target = nightRef.current ? 1 : 0
     // Without the WebGL scene (unsupported, or before it loads) the palette
-    // follows the scroll directly.
-    if (scene.current) scene.current.setNightTarget(target)
-    else setPaletteNight(target)
+    // is set directly.
+    if (scene.current) {
+      scene.current.setNightTarget(target)
+      scene.current.setShowPeak(showPeak(b))
+    } else setPaletteNight(target)
   }, [])
 
-  const autoIsNightRef = useRef(false)
   const onBeat = useCallback(
     (b: number) => {
       beatRef.current = b
       scene.current?.setBeat(b)
       applyNight(b)
-      // Only touch React state when the day/night side actually flips.
-      const n = autoNight(b) > 0.5
-      if (n !== autoIsNightRef.current) {
-        autoIsNightRef.current = n
-        setAutoIsNight(n)
-      }
     },
     [applyNight],
   )
   const active = useScrollBeat(ids, onBeat)
 
-  useEffect(() => applyNight(beatRef.current), [nightOverride, applyNight])
+  useEffect(() => applyNight(beatRef.current), [night, applyNight])
+  const toggleNight = useCallback(() => {
+    setNight((n) => {
+      writeNightMode(!n)
+      return !n
+    })
+  }, [])
 
   // Only the active section's panel gets the frosted-glass blur (see styles.css).
   useEffect(() => {
@@ -103,6 +101,7 @@ export default function App() {
       scene.current = s
       if (s) {
         s.snapBeat(beatRef.current)
+        s.snapNight(nightRef.current ? 1 : 0)
         applyNight(beatRef.current)
       }
     },
@@ -171,7 +170,7 @@ export default function App() {
       <div className="scrim" aria-hidden="true" />
       <Header
         night={night}
-        onToggleNight={() => setNightOverride(!night)}
+        onToggleNight={toggleNight}
         sound={sound}
         onToggleSound={() => setSound((s) => !s)}
         showSceneControls={show3d}

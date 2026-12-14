@@ -29,18 +29,18 @@ export default function Header({ night, onToggleNight, sound, onToggleSound, sho
         <span className="sr-only"> (back to top)</span>
       </a>
       <div className="controls">
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onToggleNight}
+          aria-pressed={night}
+          aria-label="Night mode"
+          title={night ? 'Switch to daylight' : 'Switch to the night light-show'}
+        >
+          {night ? <MoonIcon /> : <SunIcon />}
+        </button>
         {showSceneControls && (
           <>
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={onToggleNight}
-              aria-pressed={night}
-              aria-label="Night light-show"
-              title={night ? 'Switch to daylight' : 'Start the night light-show'}
-            >
-              {night ? <MoonIcon /> : <SunIcon />}
-            </button>
             <button
               type="button"
               className="icon-btn"

@@ -21,3 +21,20 @@ export function setPaletteNight(n: number) {
   root.setProperty('--n', String(v))
   root.setProperty('--nt', t.toFixed(3))
 }
+
+/** Visitor's day/night choice. Night is the default (and the fallback when storage is unavailable). */
+const MODE_KEY = 'portfolio-mode'
+export function readNightMode(): boolean {
+  try {
+    return localStorage.getItem(MODE_KEY) !== 'day'
+  } catch {
+    return true
+  }
+}
+export function writeNightMode(night: boolean) {
+  try {
+    localStorage.setItem(MODE_KEY, night ? 'night' : 'day')
+  } catch {
+    // Private mode or storage disabled: the choice just isn't remembered.
+  }
+}

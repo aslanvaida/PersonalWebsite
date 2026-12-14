@@ -48,8 +48,10 @@ export class VortexScene {
   private beat = 0
 
   // Day / night
-  private nightGoal = 0
-  private night = 0
+  private nightGoal = 1
+  private showPeak = 0
+  private peak = 0
+  private night = 1
   private glitch = 0
 
   // Pointer
@@ -173,6 +175,18 @@ export class VortexScene {
   /** Jump without easing (initial load, reduced motion). */
   snapBeat(b: number) {
     this.beatGoal = this.beat = b
+  }
+
+  /** Light-show intensity peak (0..1), e.g. on the way to Contact. */
+  setShowPeak(v: number) {
+    this.showPeak = THREE.MathUtils.clamp(v, 0, 1)
+  }
+
+  /** Jump straight to a night value (initial load: no fade from the default). */
+  snapNight(v: number) {
+    this.night = this.nightGoal = THREE.MathUtils.clamp(v, 0, 1)
+    this.u.uNight.value = this.night
+    setPaletteNight(this.night)
   }
 
   setNightTarget(v: number) {
@@ -403,7 +417,8 @@ export class VortexScene {
 
     this.rig.update(this.beat, this.time, this.reducedMotion)
     this.updatePointer(rawDt)
-    this.lights.update(this.night, rawDt)
+    this.peak += (this.showPeak - this.peak) * (1 - Math.exp(-rawDt * 1.2))
+    this.lights.update(this.night, rawDt, this.peak)
     this.roof.update(this.night)
     this.forest.update(this.night)
     this.arch.update(this.time, this.night)

@@ -2,8 +2,8 @@
 
 A single-page, scroll-driven portfolio. The background is a real-time WebGL scene inspired by an indoor rain vortex: a
 40 m waterfall pouring through a glass oculus into a basin ringed by terraced forest. As you scroll, the camera spirals up
-around the falls and each section appears as a glass panel at its own point on the path. At the Contact section the
-night light-show starts.
+around the falls and each section appears as a glass panel at its own point on the path. The night light-show is the
+default look (it peaks at the Contact section); the sun/moon toggle switches to daylight and the choice is remembered.
 
 Everything in the scene is procedural (Three.js, no photos or downloaded models). All content is real DOM text.
 
@@ -115,7 +115,8 @@ reference/               reference photo, side-by-side comparisons, performance 
 ### Colour and contrast
 
 The UI has a day palette and a night palette. Each colour token in `:root` (`src/styles.css`) is a day/night pair
-mixed by `--n`, which the render loop sets from the same night value that drives the scene lighting.
+mixed by `--n`, which the render loop sets from the same night value that drives the scene lighting. Night is the
+default (`--n: 1`); an inline script in `index.html` applies a saved daytime choice before first paint.
 
 After changing a colour token, or after a scene change that makes the backdrop darker or brighter:
 

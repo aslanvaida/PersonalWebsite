@@ -47,14 +47,15 @@ export function createLightShow(
   let exposure = DAY.exposure
 
   return {
-    update(night: number, dt: number) {
+    update(night: number, dt: number, peak = 0) {
       const L = THREE.MathUtils.lerp
       // Hue only advances while the show is visible, so day stays calm.
-      u.uHue.value = (u.uHue.value + dt * 0.03 * Math.max(night, 0.15)) % 1
+      // The Contact peak cycles colours faster and lights the show brighter.
+      u.uHue.value = (u.uHue.value + dt * 0.03 * Math.max(night, 0.15) * (1 + 1.5 * peak)) % 1
       hemi.intensity = L(1.1, 0.2, night)
       hemi.color.copy(daySky).lerp(nightSky, night)
       sun.intensity = L(1.9, 0.08, night)
-      showLight.intensity = L(0, 220, night)
+      showLight.intensity = L(0, 220, night) * (1 + 0.7 * peak)
       showLight.color.copy(showColorAt(u.uHue.value + 0.08))
       u.uKeyI.value = L(DAY.key, NIGHT.key, night)
       u.uSkyI.value = L(DAY.sky, NIGHT.sky, night)
@@ -63,7 +64,7 @@ export function createLightShow(
       fog.color.copy(PALETTE.dayHaze).lerp(PALETTE.nightHaze, night)
       u.uFogColor.value.copy(fog.color)
       fog.density = u.uFogDensity.value = L(0.0014, 0.008, night)
-      exposure = L(DAY.exposure, NIGHT.exposure, night)
+      exposure = L(DAY.exposure, NIGHT.exposure, night) * (1 + 0.12 * peak * night)
       renderer.toneMappingExposure = exposure
     },
     render() {
