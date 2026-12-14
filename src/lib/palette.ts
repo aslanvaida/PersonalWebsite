@@ -6,9 +6,18 @@
  */
 let last = -1
 
+/**
+ * Backgrounds fade with --n; text colours use --nt, a steeper curve of the
+ * same value, so text flips across mid-fade instead of passing through the
+ * same grey as the panel behind it.
+ */
 export function setPaletteNight(n: number) {
   const v = Math.round(Math.min(1, Math.max(0, n)) * 200) / 200
   if (v === last) return
   last = v
-  document.documentElement.style.setProperty('--n', String(v))
+  const x = Math.min(1, Math.max(0, (v - 0.4) / 0.2))
+  const t = x * x * (3 - 2 * x)
+  const root = document.documentElement.style
+  root.setProperty('--n', String(v))
+  root.setProperty('--nt', t.toFixed(3))
 }
