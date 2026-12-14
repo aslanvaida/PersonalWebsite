@@ -33,7 +33,7 @@ export function noscriptContent(): Plugin {
       const body = `
 <noscript><div class="noscript">
 <h1>${esc(p.name)}</h1><p>${esc(p.role)}</p><p>${esc(p.tagline)}</p>
-<p><a href="mailto:${esc(p.email)}">${esc(p.email)}</a> · <a href="${esc(p.links.linkedin)}">LinkedIn</a> · <a href="${esc(p.links.github)}">GitHub</a></p>
+<p>${p.emails.map((e) => `${esc(e.label)}: <a href="mailto:${esc(e.address)}">${esc(e.address)}</a>`).join(' · ')} · <a href="${esc(p.links.linkedin)}">LinkedIn</a> · <a href="${esc(p.links.github)}">GitHub</a></p>
 <h2>About</h2>${p.bio.map((b) => `<p>${esc(b)}</p>`).join('')}
 <h3>${esc(c.education.school)}</h3><p>${esc(c.education.degree)}, ${esc(c.education.minor)} · ${esc(c.education.date)}</p>
 <h2>Publication</h2><h3>${esc(c.publication.title)}</h3><p>${esc(c.publication.format)}, ${esc(c.publication.venue)} · ${esc(c.publication.date)} · ${esc(c.publication.role)}</p>${list(c.publication.bullets)}

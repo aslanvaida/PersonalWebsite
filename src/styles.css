@@ -686,10 +686,6 @@ button.chip:hover {
   letter-spacing: 0;
   color: var(--accent-ink);
 }
-.hero .role .where {
-  font-weight: 500;
-  color: var(--ink-2);
-}
 .hero .tagline {
   max-width: 34em;
   margin: 18px auto 0;
@@ -1193,7 +1189,16 @@ button.chip:hover {
   text-align: center;
 }
 .site-footer p {
-  margin: 4px 0;
+  margin: 4px auto;
+}
+.site-footer a {
+  color: var(--accent-ink);
+}
+.footer-emails {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 18px;
 }
 
 /* ---------- Drawer ---------- */

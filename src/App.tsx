@@ -190,6 +190,13 @@ export default function App() {
       </main>
       <div className="outro" aria-hidden="true" />
       <footer className="site-footer">
+        <p className="footer-emails">
+          {profile.emails.map(({ label, address }) => (
+            <span key={address}>
+              {label}: <a href={`mailto:${address}`}>{address}</a>
+            </span>
+          ))}
+        </p>
         <p>
           © {YEAR} {profile.name}. Built with React and Three.js.
         </p>

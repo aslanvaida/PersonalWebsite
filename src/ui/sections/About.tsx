@@ -52,7 +52,7 @@ export default function About() {
           <Item>
             <ul className="chips" aria-label="Quick links" style={{ marginTop: 18 }}>
               <li>
-                <a className="chip" href={`mailto:${profile.email}`}>
+                <a className="chip" href={`mailto:${profile.emails[0].address}`}>
                   <MailIcon size={15} /> Email
                 </a>
               </li>

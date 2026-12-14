@@ -40,7 +40,7 @@ export default function Hero({ go }: { go: (id: string) => void }) {
           animate={{ opacity: 1 }}
           transition={{ delay: reduced ? 0.2 : 1.2, duration: 0.8 }}
         >
-          {profile.role} · CS @ NTU Singapore
+          {profile.role}
         </motion.p>
         <motion.p
           className="tagline"
@@ -48,7 +48,16 @@ export default function Hero({ go }: { go: (id: string) => void }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: reduced ? 0.3 : 1.45, duration: 0.9 }}
         >
-          {profile.tagline}
+          {(() => {
+            const [before, after] = profile.tagline.split(profile.taglineAccent)
+            return (
+              <>
+                {before}
+                <em className="accent-italic">{profile.taglineAccent}</em>
+                {after}
+              </>
+            )
+          })()}
         </motion.p>
         <motion.div
           className="ctas"

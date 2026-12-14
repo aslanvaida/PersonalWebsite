@@ -59,10 +59,16 @@ const gh = (repo: string): Link => ({ label: 'GitHub', href: `https://github.com
 export const profile = {
   name: 'Aslan Shaukat Vaida',
   shortName: 'Aslan Vaida',
-  role: 'AI researcher · full-stack & ML engineer',
-  tagline: 'I break AI models to make them safer, and build systems that keep up in real time.',
+  role: 'Aspiring Full-Stack & ML Engineer',
+  tagline:
+    'I build AI that holds up under pressure, from NeurIPS research on adversarial attacks to real-time systems that stream live.',
+  /** Part of the tagline set in the italic display face. */
+  taglineAccent: 'holds up under pressure',
   location: 'Singapore',
-  email: 'aslanshaukat@gmail.com',
+  emails: [
+    { label: 'Personal', address: 'aslanshaukat@gmail.com' },
+    { label: 'NTU', address: 'VAID0005@e.ntu.edu.sg' },
+  ],
   links: {
     linkedin: 'https://www.linkedin.com/in/aslanvaida',
     github: 'https://github.com/aslanvaida',
