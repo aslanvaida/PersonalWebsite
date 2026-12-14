@@ -1,4 +1,4 @@
-import { motion, useReducedMotionConfig } from 'framer-motion'
+import { m, useReducedMotionConfig } from 'framer-motion'
 import type { Entry } from '../../content/portfolio'
 import { ArrowIcon, ExternalIcon } from '../Icons'
 import { useTilt } from '../../lib/useTilt'
@@ -19,7 +19,7 @@ export function EntryCard({
   const tilt = useTilt(5)
   const reduced = useReducedMotionConfig()
   return (
-    <motion.article
+    <m.article
       className={`card interactive ${variant === 'project' ? 'tile' : ''}`}
       {...tilt}
       initial={reduced ? { opacity: 0 } : { opacity: 0, y: 50, scale: 0.94 }}
@@ -71,6 +71,6 @@ export function EntryCard({
           </ul>
         )}
       </div>
-    </motion.article>
+    </m.article>
   )
 }

@@ -1,4 +1,4 @@
-import { motion, useReducedMotionConfig } from 'framer-motion'
+import { m, useReducedMotionConfig } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { profile } from '../../content/portfolio'
 import { ArrowDownIcon, ArrowIcon, PinIcon } from '../Icons'
@@ -37,7 +37,7 @@ export default function Hero({ go }: { go: (id: string) => void }) {
               {[...w].map((c) => {
                 const i = n++
                 return (
-                  <motion.span
+                  <m.span
                     key={i}
                     className="ch"
                     initial={reduced ? { opacity: 0 } : { opacity: 0, y: -46, filter: 'blur(10px)', scaleY: 1.6 }}
@@ -45,22 +45,22 @@ export default function Hero({ go }: { go: (id: string) => void }) {
                     transition={{ duration: reduced ? 0.4 : 1.1, delay: 0.35 + i * 0.045, ease: [0.22, 1, 0.36, 1] }}
                   >
                     {c}
-                  </motion.span>
+                  </m.span>
                 )
               })}
               {wi < words.length - 1 ? ' ' : null}
             </span>
           ))}
         </h1>
-        <motion.p
+        <m.p
           className="role"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: reduced ? 0.2 : 1.2, duration: 0.8 }}
         >
           {profile.role}
-        </motion.p>
-        <motion.div
+        </m.p>
+        <m.div
           className="ctas"
           initial={{ opacity: 0, y: reduced ? 0 : 12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -75,8 +75,8 @@ export default function Hero({ go }: { go: (id: string) => void }) {
           <a className="btn" href="#contact" onClick={(e) => (e.preventDefault(), go('contact'))}>
             Contact
           </a>
-        </motion.div>
-        <motion.a
+        </m.div>
+        <m.a
           className="invite"
           href="#about"
           onClick={(e) => (e.preventDefault(), go('about'))}
@@ -86,10 +86,10 @@ export default function Hero({ go }: { go: (id: string) => void }) {
         >
           {profile.invite}
           <ArrowDownIcon size={18} className="arrow" aria-hidden="true" />
-        </motion.a>
+        </m.a>
       </div>
       <div className={`location${away ? ' away' : ''}`}>
-        <motion.p
+        <m.p
           initial={{ opacity: 0 }}
           animate={{ opacity: settled ? 1 : 0 }}
           transition={{ delay: settled && !reduced ? 1.5 : 0, duration: reduced ? 0.3 : 1.2 }}
@@ -99,7 +99,7 @@ export default function Hero({ go }: { go: (id: string) => void }) {
             <span>{profile.sceneCredit.place}</span>
             <span>{profile.sceneCredit.coords}</span>
           </span>
-        </motion.p>
+        </m.p>
       </div>
     </section>
   )

@@ -171,3 +171,41 @@ After round 7 (night default, flicker fixes, soundscape), production build,
 | contact  | 60  | 17.4   | 17.9   | 0             | 15.7   | 1.75 |
 | scroll 1 | 60  | 17.7   | 20.0   | 0             | –      | 1.75 |
 | scroll 2 | 60  | 17.7   | 20.3   | 0             | –      | 1.75 |
+
+## Round 8: startup (staged build)
+
+Goal: keep the main thread free during load without changing the scene.
+
+Changes: the scene builds in idle-time stages (sky/roof/lights → falls →
+basin → forest → train/building), each compiling its programs with
+`compileAsync` and uploading with an off-screen frame; the forest builder is a
+generator that yields every ~8 ms (same random sequence, same trees); the leaf
+atlas and normal map are drawn in a Web Worker on OffscreenCanvas; one
+throwaway WebGL context instead of three for capability detection; a final
+hidden frame with culling off uploads everything before the canvas fades in;
+the sound engine and drawer load as separate chunks at idle; `m` components
+with `LazyMotion` (main bundle 133 → 117 KB gzip); three.js in its own chunk.
+
+Lighthouse on the live site, clean runs (nothing else using the GPU):
+
+| | before | after |
+|---|---|---|
+| mobile performance | 87 / 90 | see README summary in the commit |
+| desktop performance | 98 / 99 | |
+
+Local production preview after the change: desktop 100 (TBT 0 ms, LCP 0.4 s);
+mobile 90–100 (TBT 50–410 ms, LCP 0.9 s; the remaining long tasks are the
+idle-time build slices, longest ~21 ms unthrottled).
+
+Headless Chrome A/B against the previous build (`scripts/ab.js`, 1440x900,
+DPR 1.75): the old build had a ~100 ms first visible frame (uploads); the new
+one's first 150 frames are all under 19 ms. `scripts/measure-perf.js`: 60 fps
+in hero, projects and contact, 0 frames over 25 ms in both scroll passes.
+
+Visual check (`scripts/still.js`, pinned time/hue/quality): forest, roof,
+train and building are pixel-identical before and after; the only differences
+are in the water and particles, at the same level as two runs of the old code.
+
+Note: measurements in a hidden or background browser tab are throttled and
+are not comparable; earlier mobile 68 / desktop 66 scores came from a run where
+another tab was rendering the scene at the same time.

@@ -86,7 +86,7 @@ src/
   ui/                    React overlay (sections, drawer, header, progress nav)
   lib/                   scroll → beat mapping, palette night value, soundscape, hooks
 build/plugins.ts         noscript generator, absolute social URLs, dev-only capture endpoint
-scripts/                 contrast check, backdrop, frame-time and flicker measurement
+scripts/                 contrast check; backdrop, frame-time, flicker and startup A/B measurement; deterministic stills
 docs/                    performance notes, README screenshot
 ```
 
@@ -99,6 +99,13 @@ docs/                    performance notes, README screenshot
   "bloop" when you click the water, a drop tick on project-card hover and a soft two-note chime per section (warmer and
   lower at night). Sound is off by default; the slider button next to it sets the volume. Interaction sounds are skipped
   with reduced motion.
+- **Startup**: the page (hero text, board, buttons) is plain DOM and renders before any 3D work. The scene is built in
+  stages during idle time (`VortexScene.build`): sky, roof and lights, then the falls, basin, forest and the
+  train/building, each compiling its shaders and uploading its buffers off-screen; the forest builder is a generator
+  that yields every ~8 ms. The 2048² leaf atlas and its normal map are drawn in a Web Worker on OffscreenCanvas
+  (`atlas.worker.ts`) and come back as ImageBitmaps. A last hidden frame with culling off uploads everything, so the
+  first scroll doesn't hitch, and then the canvas fades in once. three.js has its own long-cached chunk; the sound
+  engine and project drawer are separate chunks fetched at idle.
 - **Performance**: three.js is code-split and starts when the browser is idle. Shaders compile asynchronously. One
   render loop drives everything (no React state per frame). Particle motion runs entirely in the vertex shader.
   Foliage is instanced (about 40 draw calls per frame in all). The device-pixel ratio is capped (1.75 desktop, 1.5

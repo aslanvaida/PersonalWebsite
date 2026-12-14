@@ -1,4 +1,4 @@
-import { motion, useInView, useReducedMotionConfig, type Variants } from 'framer-motion'
+import { m, useInView, useReducedMotionConfig, type Variants } from 'framer-motion'
 import { useEffect, useRef, type ReactNode } from 'react'
 
 const ease = [0.22, 1, 0.36, 1] as const
@@ -31,7 +31,7 @@ export function Reveal({
           transition: { duration: 0.9, ease, delay, staggerChildren: 0.07, delayChildren: delay + 0.12 },
         },
       }
-  const M = motion[as]
+  const M = m[as]
   return (
     <M className={`reveal ${className ?? ''}`.trim()} variants={variants} initial="hidden" whileInView="show" viewport={{ amount: 0.18, margin: '0px 0px -8% 0px' }}>
       {children}
@@ -45,7 +45,7 @@ export function Item({ children, className, as = 'div' }: { children: ReactNode;
   const variants: Variants = reduced
     ? { hidden: { opacity: 0 }, show: { opacity: 1 } }
     : { hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0, transition: { duration: 0.7, ease } } }
-  const M = motion[as]
+  const M = m[as]
   return (
     <M className={className} variants={variants}>
       {children}

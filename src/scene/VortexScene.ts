@@ -3,7 +3,8 @@ import { setPaletteNight } from '../lib/palette'
 import { createBasin } from './Basin'
 import { CameraRig, flightPath } from './CameraRig'
 import { createArchitecture } from './Architecture'
-import { createForest } from './Forest'
+import { buildForest, type Forest } from './Forest'
+import { loadFoliageAtlas } from './foliageAtlas'
 import { createLightShow } from './LightShow'
 import { Post } from './Post'
 import { FOREST_BASE } from './quality'
@@ -16,10 +17,17 @@ import { createWaterfall } from './Waterfall'
 import { PerfOverlay } from './PerfOverlay'
 import { DEBUG_TOOLS, debugParam } from '../lib/debug'
 
+/** Resolves in the browser's next idle period (setTimeout fallback, e.g. Safari). */
+const idle = () =>
+  new Promise<void>((resolve) => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => resolve(), { timeout: 150 })
+    else setTimeout(resolve, 16)
+  })
+
 export type SceneOptions = {
   quality: Quality
   reducedMotion: boolean
-  /** Called once the first frame has been drawn (used to fade the canvas in). */
+  /** Called once the whole scene is built and its first frame drawn (fades the canvas in). */
   onReady?: () => void
 }
 
@@ -33,7 +41,8 @@ export class VortexScene {
   private camera: THREE.PerspectiveCamera
   private u = createSharedUniforms()
   private rig: CameraRig
-  private clock = new THREE.Clock()
+  /** performance.now() of the previous frame (THREE.Clock is deprecated). */
+  private lastFrame = 0
   private smoothDt = 1 / 60
   private raf = 0
   private running = false
@@ -71,17 +80,20 @@ export class VortexScene {
   private lastAdjust = 0
 
   private parts: { dispose(): void }[] = []
-  private roof: ReturnType<typeof createRoof>
-  private forest: ReturnType<typeof createForest>
-  private arch: ReturnType<typeof createArchitecture>
+  // Built in stages after construction (see build()); the render loop only
+  // starts once every stage is in, so these are set before any frame runs.
+  private built = false
+  private roof!: ReturnType<typeof createRoof>
+  private forest!: Forest
+  private arch!: ReturnType<typeof createArchitecture>
   private post: Post | null = null
-  private particles: ReturnType<typeof createParticles>
+  private particles!: ReturnType<typeof createParticles>
   /** 0 = full quality for the detected tier; each step sheds load. */
   private shed = 0
 
-  private lights: ReturnType<typeof createLightShow>
-  private envTarget: THREE.WebGLRenderTarget
-  private basinWater: THREE.Mesh
+  private lights: ReturnType<typeof createLightShow> | null = null
+  private envTarget: THREE.WebGLRenderTarget | null = null
+  private basinWater!: THREE.Mesh
 
   private canvas: HTMLCanvasElement
   private perf: PerfOverlay | null = null
@@ -109,61 +121,144 @@ export class VortexScene {
     this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 900)
     this.rig = new CameraRig(this.camera)
 
-    this.envTarget = createEnvironment(this.renderer)
-    const env = this.envTarget.texture
-    this.scene.environment = env
-
-    const sky = createSky(this.u)
-    this.scene.add(sky)
-    this.parts.push({ dispose: () => (sky.geometry.dispose(), (sky.material as THREE.Material).dispose()) })
-
     // 2x MSAA: 4x cost ~2.5 ms more per frame on this scene, which forced DPR
     // down to 1.25; 2x samples at a higher DPR is the sharper trade.
     const msaa = Number(debugParam('msaa')) || 2
     if (this.quality.post) this.post = new Post(msaa)
 
-    this.roof = createRoof(this.u, env, this.quality.roof)
-    this.scene.add(this.roof.group)
-    this.parts.push(this.roof)
-
-    const f = this.quality.forest
-    const counts = Object.fromEntries(Object.entries(FOREST_BASE).map(([k, v]) => [k, Math.round(v * f)])) as typeof FOREST_BASE
-    this.forest = createForest(this.u, counts, { a2c: !!this.post, anisotropy: this.renderer.capabilities.getMaxAnisotropy() }, flightPath())
-    this.scene.add(this.forest.group)
-    this.parts.push(this.forest)
-
-    this.arch = createArchitecture(env, this.renderer.capabilities.getMaxAnisotropy())
-    this.scene.add(this.arch.group)
-    this.parts.push(this.arch)
-
-    const basin = createBasin(this.u)
-    this.basinWater = basin.water
-    this.scene.add(basin.group)
-    this.parts.push(basin)
-
-    const falls = createWaterfall(this.u, this.quality.sheetSegments)
-    // Additive night halo stands in for bloom where there is no post chain.
-    falls.setGlowVisible(!this.quality.post && this.quality.tier >= 1)
-    this.scene.add(falls.group)
-    this.parts.push(falls)
-
-    const particles = createParticles(this.u, this.quality.particles)
-    this.particles = particles
-    this.scene.add(particles.object)
-    this.parts.push(particles)
-
-    this.lights = createLightShow(this.renderer, this.scene, this.camera, this.u, this.post)
-
     if (DEBUG_TOOLS && debugParam('perf') !== null) this.perf = new PerfOverlay()
     this.resize()
     window.addEventListener('resize', this.resize)
     document.addEventListener('visibilitychange', this.onVisibility)
-    // Compile shaders off the main thread where supported (KHR_parallel_shader_compile).
-    this.rig.update(0, 0, this.reducedMotion)
-    this.renderer
-      .compileAsync(this.scene, this.camera)
-      .catch(() => undefined)
-      .then(() => this.start())
+    void this.build()
+  }
+
+  /**
+   * Builds the scene in stages, handing the main thread back between them
+   * (idle callbacks; the forest also yields every ~8 ms), so the page stays
+   * responsive while the 3D loads. Each stage compiles its shaders
+   * (KHR_parallel_shader_compile where available) and uploads its buffers
+   * with an off-screen frame. The canvas stays transparent until the last
+   * stage is in, then fades in once, so nothing pops in.
+   * Order: sky, roof and lights, then the falls, basin, forest, train/building.
+   */
+  private async build() {
+    const aniso = this.renderer.capabilities.getMaxAnisotropy()
+    // The leaf atlas draws in a worker while the first stages build here.
+    const atlas = loadFoliageAtlas(2048, aniso)
+    const alive = () => !this.disposed
+
+    const stage = async (add: () => THREE.Object3D[]) => {
+      await idle()
+      if (!alive()) return false
+      const objects = add()
+      for (const o of objects) {
+        await this.renderer.compileAsync(o, this.camera, this.scene).catch(() => undefined)
+        if (!alive()) return false
+      }
+      await idle()
+      if (!alive()) return false
+      // Uploads this stage's geometry and textures now rather than in the first visible frame.
+      this.lights?.render()
+      return true
+    }
+
+    const ok1 = await stage(() => {
+      this.envTarget = createEnvironment(this.renderer)
+      const env = this.envTarget.texture
+      this.scene.environment = env
+      const sky = createSky(this.u)
+      this.scene.add(sky)
+      this.parts.push({ dispose: () => (sky.geometry.dispose(), (sky.material as THREE.Material).dispose()) })
+      this.roof = createRoof(this.u, env, this.quality.roof)
+      this.scene.add(this.roof.group)
+      this.parts.push(this.roof)
+      // Lights first: they decide every standard material's shader variant.
+      this.lights = createLightShow(this.renderer, this.scene, this.camera, this.u, this.post)
+      this.rig.update(this.beat, 0, this.reducedMotion)
+      return [sky, this.roof.group]
+    })
+    if (!ok1) return
+
+    const ok2 = await stage(() => {
+      const falls = createWaterfall(this.u, this.quality.sheetSegments)
+      // Additive night halo stands in for bloom where there is no post chain.
+      falls.setGlowVisible(!this.quality.post && this.quality.tier >= 1)
+      this.scene.add(falls.group)
+      this.parts.push(falls)
+      const particles = createParticles(this.u, this.quality.particles)
+      this.particles = particles
+      this.scene.add(particles.object)
+      this.parts.push(particles)
+      return [falls.group, particles.object]
+    })
+    if (!ok2) return
+
+    const ok3 = await stage(() => {
+      const basin = createBasin(this.u)
+      this.basinWater = basin.water
+      this.scene.add(basin.group)
+      this.parts.push(basin)
+      return [basin.group]
+    })
+    if (!ok3) return
+
+    const textures = await atlas
+    if (!alive()) return (textures.atlas.dispose(), textures.normal.dispose())
+    const ok4 = await stage(() => [])
+    if (!ok4) return
+    {
+      const f = this.quality.forest
+      const counts = Object.fromEntries(Object.entries(FOREST_BASE).map(([k, v]) => [k, Math.round(v * f)])) as typeof FOREST_BASE
+      const gen = buildForest(this.u, counts, { a2c: !!this.post, textures }, flightPath())
+      let slice = performance.now()
+      let step = gen.next()
+      while (!step.done) {
+        if (performance.now() - slice > 8) {
+          await idle()
+          if (!alive()) return (textures.atlas.dispose(), textures.normal.dispose())
+          slice = performance.now()
+        }
+        step = gen.next()
+      }
+      this.forest = step.value
+    }
+    this.parts.push(this.forest)
+    const ok5 = await stage(() => {
+      this.scene.add(this.forest.group)
+      return [this.forest.group]
+    })
+    if (!ok5) return
+
+    const ok6 = await stage(() => {
+      this.arch = createArchitecture(this.envTarget!.texture, aniso)
+      this.scene.add(this.arch.group)
+      this.parts.push(this.arch)
+      return [this.arch.group]
+    })
+    if (!ok6) return
+
+    // Last hidden stage: compile anything outside the stage groups, then draw one
+    // frame with frustum culling off so geometry and textures that are off-screen
+    // in the hero view are uploaded now, not on the first scroll.
+    await idle()
+    if (!alive()) return
+    await this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined)
+    await idle()
+    if (!alive()) return
+    const culled: THREE.Object3D[] = []
+    this.scene.traverse((o) => {
+      if (o.frustumCulled) {
+        culled.push(o)
+        o.frustumCulled = false
+      }
+    })
+    this.lights?.render()
+    for (const o of culled) o.frustumCulled = true
+
+    this.built = true
+    this.rig.update(this.beat, 0, this.reducedMotion)
+    if (!document.hidden) this.start()
   }
 
   // ---------- public API ----------
@@ -211,6 +306,7 @@ export class VortexScene {
   /** Splash where the pointer ray meets the basin, otherwise on the falls. */
   /** Splashes the water under the pointer; returns whether it splashed. */
   splashAt(clientX: number, clientY: number): boolean {
+    if (!this.built) return false
     this.pointerMove(clientX, clientY)
     this.raycaster.setFromCamera(this.ndc, this.camera)
     const hits = this.raycaster.intersectObject(this.basinWater, false)
@@ -248,7 +344,7 @@ export class VortexScene {
     this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
     this.u.uViewportH.value = height
-    this.lights.render()
+    this.lights!.render()
     const url = this.renderer.domElement.toDataURL('image/png')
     this.renderer.setPixelRatio(prevDpr)
     this.resize()
@@ -268,7 +364,7 @@ export class VortexScene {
     for (let i = 0; i < n; i++) {
       this.time += 1 / 60
       this.u.uTime.value = this.time
-      this.lights.render()
+      this.lights!.render()
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)
     }
     return (performance.now() - t0) / n
@@ -280,19 +376,19 @@ export class VortexScene {
     window.removeEventListener('resize', this.resize)
     document.removeEventListener('visibilitychange', this.onVisibility)
     this.parts.forEach((p) => p.dispose())
-    this.lights.dispose()
+    this.lights?.dispose()
     this.post?.dispose()
     this.perf?.dispose()
-    this.envTarget.dispose()
+    this.envTarget?.dispose()
     this.renderer.dispose()
   }
 
   // ---------- internals ----------
 
   private start() {
-    if (this.running || this.disposed) return
+    if (this.running || this.disposed || !this.built) return
     this.running = true
-    this.clock.getDelta()
+    this.lastFrame = performance.now()
     this.raf = requestAnimationFrame(this.frame)
   }
 
@@ -390,7 +486,9 @@ export class VortexScene {
   private frame = () => {
     if (!this.running) return
     this.raf = requestAnimationFrame(this.frame)
-    const rawDt = Math.min(this.clock.getDelta(), 0.1)
+    const now = performance.now()
+    const rawDt = Math.min((now - this.lastFrame) / 1000, 0.1)
+    this.lastFrame = now
     // Animation clock: rAF deltas jitter by a few ms even at a steady 60 Hz,
     // which made the fast-moving water and droplets judder. Every shader
     // animation reads uTime, so smoothing dt here smooths all of them. Real
@@ -421,12 +519,13 @@ export class VortexScene {
     this.rig.update(this.beat, this.time, this.reducedMotion)
     this.updatePointer(rawDt)
     this.peak += (this.showPeak - this.peak) * (1 - Math.exp(-rawDt * 1.2))
-    this.lights.update(this.night, rawDt, this.peak)
+    const lights = this.lights!
+    lights.update(this.night, rawDt, this.peak)
     this.roof.update(this.night)
     this.forest.update(this.night)
     this.arch.update(this.time, this.night)
 
-    this.lights.render()
+    lights.render()
     this.adapt(rawDt)
     this.perf?.tick(rawDt, this.renderer, this.dpr)
 

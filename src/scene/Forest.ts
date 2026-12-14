@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { createFoliageAtlas } from './foliageAtlas'
+import type { FoliageTextures } from './foliageAtlas'
 import { SIGHTLINES, VIADUCT_LINE } from './layout'
 import { roofHeight } from './Roof'
 import { GLSL_COMMON, WORLD, type SharedUniforms } from './shared'
@@ -461,16 +461,21 @@ function vineGeometry() {
 
 export type ForestCounts = { broadleaf: number; shrubs: number; conifers: number; palms: number; ferns: number; vines: number }
 
-export function createForest(
+/**
+ * Builds the forest in slices: the generator yields between plant layers so the
+ * caller can hand the main thread back (see VortexScene.build). The order and
+ * the random sequence are fixed, so the result is the same however it is driven.
+ */
+export function* buildForest(
   u: SharedUniforms,
   counts: ForestCounts,
-  opts: { a2c: boolean; anisotropy: number },
+  opts: { a2c: boolean; textures: FoliageTextures },
   /** Camera flight samples; [0] is the hero pose. Foliage near the path is skipped. */
   path: THREE.Vector3[],
 ) {
   const group = new THREE.Group()
   const rand = mulberry32(20261214)
-  const { atlas, normal } = createFoliageAtlas(2048, opts.anisotropy)
+  const { atlas, normal } = opts.textures
   const mat = foliageMaterial(u, atlas, normal, opts.a2c)
 
   // ---- Terrain ----------------------------------------------------------
@@ -540,6 +545,7 @@ export function createForest(
   const m = new THREE.Matrix4()
   lamps.forEach((p, i) => lampMesh.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z)))
   group.add(lampMesh)
+  yield
 
   // ---- Placement ----------------------------------------------------------
   const hero = path[0] ?? new THREE.Vector3(0, 24, 83)
@@ -692,9 +698,12 @@ export function createForest(
   // Big, emergent canopy trees: at this scale the valley walls rise around
   // the falls as in the reference, while the hero sightline stays open.
   plant(broadleafGeometry(1), 10.5, broadleafSpots.filter((_, i) => i % 2 === 0), [1.2, 2.5], greenMix, 0.6, 0, [], true)
+  yield
   plant(broadleafGeometry(2), 10.5, broadleafSpots.filter((_, i) => i % 2 === 1), [1.0, 2.1], greenMix, 0.6, 0, [], true)
+  yield
   // Dense shrub layer so no bare ground shows between the trees.
   plant(shrubGeometry(3), 2, scatter(counts.shrubs, 1.6, 2), [0.8, 1.9], greenMix, 0.35)
+  yield
   // Conifers, plus the tall firs at the lower right of the hero frame.
   plant(
     coniferGeometry(4),
@@ -706,6 +715,7 @@ export function createForest(
     0,
     foreground(4, [15, 27], [9, 16], 3.6, 15),
   )
+  yield
   // Palms (lower-left foreground of the hero frame, and scattered) and tree ferns.
   plant(
     palmGeometry(5, 7.5, 4.6, 16),
@@ -717,7 +727,9 @@ export function createForest(
     0.25,
     foreground(4, [12, 22], [-19, -12], 4, 9),
   )
+  yield
   plant(palmGeometry(6, 2.6, 2.8, 13), 3.5, scatter(counts.ferns, 2.5, 4), [0.8, 1.25], () => pick(deeps), 0.4, 0.2)
+  yield
 
   // Hanging vines over the terrace edges and down the perimeter wall.
   const vineSpots: THREE.Vector3[] = []
@@ -780,3 +792,5 @@ export function createForest(
     },
   }
 }
+
+export type Forest = ReturnType<typeof buildForest> extends Generator<unknown, infer R> ? R : never

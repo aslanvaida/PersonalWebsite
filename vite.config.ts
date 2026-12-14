@@ -14,5 +14,14 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 900,
+    rollupOptions: {
+      output: {
+        // three.js in its own chunk: it changes rarely, so returning visitors keep
+        // it cached across deploys. It is only requested once the page is idle.
+        manualChunks(id: string) {
+          if (id.includes('node_modules/three/')) return 'three'
+        },
+      },
+    },
   },
 })

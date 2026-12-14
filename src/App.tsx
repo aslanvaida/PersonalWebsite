@@ -1,14 +1,14 @@
-import { MotionConfig } from 'framer-motion'
+import { domAnimation, LazyMotion, MotionConfig } from 'framer-motion'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { profile, sections, type Entry } from './content/portfolio'
-import { readVolume, Soundscape, writeVolume } from './lib/soundscape'
+import { readVolume, writeVolume } from './lib/soundPrefs'
+import type { Soundscape } from './lib/soundscape'
 import { debugParam } from './lib/debug'
 import { usePrefersReducedMotion } from './lib/usePrefersReducedMotion'
 import { readNightMode, setPaletteNight, writeNightMode } from './lib/palette'
 import { useScrollBeat } from './lib/useScrollBeat'
 import { isSoftwareRenderer, webglAvailable } from './scene/quality'
 import type { VortexScene } from './scene/VortexScene'
-import Drawer from './ui/Drawer'
 import Header from './ui/Header'
 import ProgressNav from './ui/ProgressNav'
 import About from './ui/sections/About'
@@ -30,6 +30,14 @@ const showPeak = (b: number) => Math.min(1, Math.max(0, (b - 6.35) / 0.6))
 /** Clicks on these never trigger a background splash. */
 const INTERACTIVE = 'a, button, input, summary, details, dialog, .panel, .card, .panel-lite, .site-header, .progress'
 
+const loadSound = () => import('./lib/soundscape')
+const loadDrawer = () => import('./ui/Drawer')
+const Drawer = lazy(loadDrawer)
+const whenIdle = (cb: () => void) => {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(cb, { timeout: 4000 })
+  else setTimeout(cb, 2000)
+}
+
 export default function App() {
   const reducedMotion = usePrefersReducedMotion()
   const [webgl] = useState(() => {
@@ -47,6 +55,8 @@ export default function App() {
   const [sound, setSound] = useState(false)
   const [volume, setVolume] = useState(readVolume)
   const [drawer, setDrawer] = useState<Entry | null>(null)
+  // The drawer's code loads on first use (or at idle, see below).
+  const [drawerUsed, setDrawerUsed] = useState(false)
   const opener = useRef<HTMLElement | null>(null)
 
   const nightRef = useRef(night)
@@ -89,14 +99,29 @@ export default function App() {
     return () => el?.classList.remove('is-active')
   }, [active])
 
-  // Soundscape: off by default, built on the first click of the toggle.
+  // Soundscape: off by default, built on the first click of the toggle. The
+  // engine is its own chunk, fetched once the page is idle so it is already
+  // here (synchronously) when the toggle is clicked: Safari only starts audio
+  // inside the click itself.
   const audio = useRef<Soundscape | null>(null)
+  const soundMod = useRef<typeof import('./lib/soundscape') | null>(null)
+  useEffect(() => {
+    whenIdle(() => {
+      void loadSound().then((m) => (soundMod.current = m))
+      void loadDrawer()
+    })
+  }, [])
   useEffect(() => {
     if (!sound && !audio.current) return
-    audio.current ??= new Soundscape()
-    audio.current.setNight(nightRef.current)
-    audio.current.setVolume(volume)
-    void audio.current.setEnabled(sound)
+    const go = (m: typeof import('./lib/soundscape')) => {
+      soundMod.current = m
+      audio.current ??= new m.Soundscape()
+      audio.current.setNight(nightRef.current)
+      audio.current.setVolume(volume)
+      void audio.current.setEnabled(sound)
+    }
+    if (soundMod.current) go(soundMod.current)
+    else void loadSound().then(go)
     // Volume and night have their own effects below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sound])
@@ -184,6 +209,7 @@ export default function App() {
 
   const openEntry = useCallback((e: Entry, from: HTMLElement) => {
     opener.current = from
+    setDrawerUsed(true)
     setDrawer(e)
   }, [])
   const closeEntry = useCallback(() => {
@@ -195,6 +221,8 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion={reducedMotion ? 'always' : 'never'}>
+      {/* m.* components with only the DOM animation features: a smaller bundle than motion.* */}
+      <LazyMotion features={domAnimation} strict>
       <a className="skip-link" href="#content">
         Skip to content
       </a>
@@ -240,7 +268,12 @@ export default function App() {
         </p>
         <p>The background is a procedural recreation of the Rain Vortex at Jewel Changi Airport, Singapore. No photos, no downloaded models.</p>
       </footer>
-      <Drawer entry={drawer} onClose={closeEntry} />
+      {drawerUsed && (
+        <Suspense fallback={null}>
+          <Drawer entry={drawer} onClose={closeEntry} />
+        </Suspense>
+      )}
+      </LazyMotion>
     </MotionConfig>
   )
 }

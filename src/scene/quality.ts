@@ -33,13 +33,32 @@ const PRESETS: Record<Tier, Omit<Quality, 'tier' | 'mobile'>> = {
   3: { particles: 44_000, dprCap: 1.75, post: true, bloom: true, forest: 1, sheetSegments: [128, 180], roof: { segments: 320, rings: 130 } },
 }
 
-export function webglAvailable(): boolean {
+/**
+ * One throwaway WebGL context answers both "is WebGL available?" and "which
+ * GPU?". Creating contexts is slow (tens of ms on phones), so it's done once
+ * and the context released straight away.
+ */
+let probe: { available: boolean; renderer: string } | null = null
+function probeGL() {
+  if (probe) return probe
+  probe = { available: false, renderer: '' }
   try {
     const c = document.createElement('canvas')
-    return !!(c.getContext('webgl2') || c.getContext('webgl'))
+    const gl = (c.getContext('webgl2') || c.getContext('webgl')) as WebGLRenderingContext | null
+    if (gl) {
+      const ext = gl.getExtension('WEBGL_debug_renderer_info')
+      const name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
+      probe = { available: true, renderer: String(name ?? '') }
+      gl.getExtension('WEBGL_lose_context')?.loseContext()
+    }
   } catch {
-    return false
+    // No WebGL: the static background is used.
   }
+  return probe
+}
+
+export function webglAvailable(): boolean {
+  return probeGL().available
 }
 
 /**
@@ -52,17 +71,7 @@ export function isSoftwareRenderer(): boolean {
 }
 
 function gpuRenderer(): string {
-  try {
-    const c = document.createElement('canvas')
-    const gl = (c.getContext('webgl2') || c.getContext('webgl')) as WebGLRenderingContext | null
-    if (!gl) return ''
-    const ext = gl.getExtension('WEBGL_debug_renderer_info')
-    const name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
-    return String(name ?? '')
-  } catch {
-    return ''
-  }
+  return probeGL().renderer
 }
 
 export function detectQuality(): Quality {
