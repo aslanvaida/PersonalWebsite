@@ -1,0 +1,5 @@
+:root {
+  --bg: #04161d;
+  --ink: #eef7f7;
+}
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Inter Variable', system-ui, sans-serif; }
