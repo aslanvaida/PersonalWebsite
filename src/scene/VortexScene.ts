@@ -128,7 +128,7 @@ export class VortexScene {
     this.scene.add(this.forest.group)
     this.parts.push(this.forest)
 
-    this.arch = createArchitecture(env)
+    this.arch = createArchitecture(env, this.renderer.capabilities.getMaxAnisotropy())
     this.scene.add(this.arch.group)
     this.parts.push(this.arch)
 

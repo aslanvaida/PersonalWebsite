@@ -1,19 +1,14 @@
 import * as THREE from 'three'
-import { groundY } from './Forest'
-import { VIADUCT_LINE } from './layout'
-import { WORLD } from './shared'
+import { createTrain } from './Train'
 
 /**
  * Built elements from the reference view, all generic (no logos or text):
- *  - a pale concrete viaduct on thin round pillars with a silver three-car
- *    train gliding across every ~25 s, in and out of the perimeter wall;
+ *  - the people-mover viaduct and its three-car train (Train.ts);
  *  - a multi-storey building with white floor slabs and balconies, partly
  *    hidden behind the trees on the right;
  *  - a curved bridge with green-tinted glass sides at the upper left, where
  *    the roof meets the canopy.
  */
-
-const VIADUCT = VIADUCT_LINE
 
 /** Bridge: arc around the falls at radius r and height y between two angles (degrees). */
 export const BRIDGE = { r: 62, y: 34, a0: 181, a1: 209 }
@@ -47,67 +42,16 @@ function sweepArc(section: [number, number][], r: number, a0: number, a1: number
   return g
 }
 
-export function createArchitecture(envMap: THREE.Texture) {
+export function createArchitecture(envMap: THREE.Texture, anisotropy = 8) {
   const group = new THREE.Group()
   const disposables: { dispose(): void }[] = []
   const keep = <T extends { dispose(): void }>(x: T) => (disposables.push(x), x)
 
-  const concrete = keep(new THREE.MeshStandardMaterial({ color: '#c9c7c0', roughness: 0.82, envMap, envMapIntensity: 0.6 }))
 
-  // ---- Viaduct -------------------------------------------------------------
-  const dir = VIADUCT.b.clone().sub(VIADUCT.a)
-  const len = dir.length()
-  dir.normalize()
-  const yaw = Math.atan2(-dir.z, dir.x)
-  const beamGeo = keep(new THREE.BoxGeometry(len, 1.1, 2.6))
-  const beam = new THREE.Mesh(beamGeo, concrete)
-  beam.position.copy(VIADUCT.a).addScaledVector(dir, len / 2)
-  beam.position.y -= 0.55
-  beam.rotation.y = yaw
-  group.add(beam)
-
-  const pillarSpots: THREE.Vector3[] = []
-  for (let d = 6; d < len - 4; d += 11) {
-    const p = VIADUCT.a.clone().addScaledVector(dir, d)
-    const r = Math.hypot(p.x, p.z)
-    const g = groundY(r)
-    if (VIADUCT.a.y - 1.1 - g > 0.8 && r < WORLD.domeR - 6) pillarSpots.push(new THREE.Vector3(p.x, g, p.z))
-  }
-  const pillarGeo = keep(new THREE.CylinderGeometry(0.42, 0.5, 1, 12))
-  pillarGeo.translate(0, 0.5, 0)
-  const pillars = keep(new THREE.InstancedMesh(pillarGeo, concrete, pillarSpots.length))
-  const m = new THREE.Matrix4()
-  pillarSpots.forEach((p, i) => pillars.setMatrixAt(i, m.makeScale(1, VIADUCT.a.y - 1.1 - p.y, 1).setPosition(p)))
-  group.add(pillars)
-
-  // ---- Train -----------------------------------------------------------------
-  const bodyMat = keep(new THREE.MeshStandardMaterial({ color: '#dadfe2', metalness: 0.65, roughness: 0.28, envMap, envMapIntensity: 1.2 }))
-  const glassMat = keep(
-    new THREE.MeshStandardMaterial({ color: '#2b3338', metalness: 0.4, roughness: 0.12, envMap, envMapIntensity: 1.4, emissive: new THREE.Color('#ffcf8a'), emissiveIntensity: 0 }),
-  )
-  const carLen = 13
-  const bodyGeo = keep(new THREE.CapsuleGeometry(1.45, carLen - 2.9, 6, 16))
-  bodyGeo.rotateZ(Math.PI / 2)
-  bodyGeo.scale(1, 1.08, 1)
-  const bandGeo = keep(new THREE.CapsuleGeometry(1.47, carLen - 2.9, 4, 16))
-  bandGeo.rotateZ(Math.PI / 2)
-  bandGeo.scale(1.0, 0.3, 1)
-  const train = new THREE.Group()
-  const cars = 3
-  for (let i = 0; i < cars; i++) {
-    const body = new THREE.Mesh(bodyGeo, bodyMat)
-    const band = new THREE.Mesh(bandGeo, glassMat)
-    body.position.x = band.position.x = -i * (carLen + 0.5)
-    body.position.y = 1.55
-    band.position.y = 1.95
-    train.add(body, band)
-  }
-  train.rotation.y = yaw
-  group.add(train)
-  const trainLen = cars * (carLen + 0.5)
-  const PERIOD = 25
-  // Phase so the train is crossing the hero frame a few seconds after load.
-  const PHASE = 5.5
+  // ---- Viaduct and train (see Train.ts) ----------------------------------------
+  const train = createTrain(envMap, anisotropy)
+  group.add(train.group)
+  disposables.push(train)
 
   // ---- Building ----------------------------------------------------------------
   const B = BUILDING
@@ -153,16 +97,11 @@ export function createArchitecture(envMap: THREE.Texture) {
   sides.renderOrder = 2
   group.add(sides)
 
-  const tmp = new THREE.Vector3()
   return {
     group,
+    trainTriangles: train.triangles,
     update(time: number, night: number) {
-      // Loop: enter from the near wall, exit into the far wall.
-      const f = ((time + PHASE) % PERIOD) / PERIOD
-      const d = THREE.MathUtils.lerp(-6, len + trainLen + 6, f)
-      tmp.copy(VIADUCT.a).addScaledVector(dir, d)
-      train.position.set(tmp.x, VIADUCT.a.y, tmp.z)
-      glassMat.emissiveIntensity = night * 0.9
+      train.update(time, night)
       glazingMat.emissiveIntensity = night * 0.55
     },
     dispose() {
