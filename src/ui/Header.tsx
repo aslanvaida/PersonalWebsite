@@ -1,17 +1,20 @@
 import { profile } from '../content/portfolio'
 import { asset } from '../lib/asset'
-import { DownloadIcon, MoonIcon, SoundOffIcon, SoundOnIcon, SunIcon } from './Icons'
+import { DownloadIcon, MoonIcon, SunIcon } from './Icons'
+import SoundControl from './SoundControl'
 
 type Props = {
   night: boolean
   onToggleNight: () => void
   sound: boolean
   onToggleSound: () => void
+  volume: number
+  onVolume: (v: number) => void
   showSceneControls: boolean
   go: (id: string) => void
 }
 
-export default function Header({ night, onToggleNight, sound, onToggleSound, showSceneControls, go }: Props) {
+export default function Header({ night, onToggleNight, sound, onToggleSound, volume, onVolume, showSceneControls, go }: Props) {
   return (
     <header className="site-header">
       <a
@@ -39,20 +42,7 @@ export default function Header({ night, onToggleNight, sound, onToggleSound, sho
         >
           {night ? <MoonIcon /> : <SunIcon />}
         </button>
-        {showSceneControls && (
-          <>
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={onToggleSound}
-              aria-pressed={sound}
-              aria-label="Ambient water sound"
-              title={sound ? 'Mute ambient sound' : 'Play ambient water sound'}
-            >
-              {sound ? <SoundOnIcon /> : <SoundOffIcon />}
-            </button>
-          </>
-        )}
+        {showSceneControls && <SoundControl sound={sound} onToggle={onToggleSound} volume={volume} onVolume={onVolume} />}
         <a className="pill-link" href={asset(profile.resume)} download aria-label="Download résumé (PDF)">
           <DownloadIcon size={16} /> <span className="long">Résumé</span>
         </a>

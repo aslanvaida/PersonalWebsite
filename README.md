@@ -78,7 +78,7 @@ src/
     quality.ts           device / GPU tier detection
     shared.ts            shared uniforms and GLSL (noise, haze, palette, pointer push)
   ui/                    React overlay (sections, drawer, header, progress nav)
-  lib/                   scroll → beat mapping, palette night value, ambient sound, hooks
+  lib/                   scroll → beat mapping, palette night value, soundscape, hooks
 build/plugins.ts         noscript generator, dev-only capture endpoint
 scripts/                 contrast check and backdrop measurement
 reference/               reference photo, side-by-side comparisons, performance notes
@@ -88,8 +88,11 @@ reference/               reference photo, side-by-side comparisons, performance 
   (beat *i* = section *i* centred), and the render loop eases toward it each frame.
 - **Interaction**: moving the pointer pushes the particles and bends the water sheet, with a decaying wake. Clicking
   empty space throws a splash, with a ripple ring if it lands in the basin. The sun/moon button switches the light-show
-  on or off at any time. The speaker button plays rushing-water ambience generated with the Web Audio API. Sound is
-  off by default.
+  between night (the default) and day. The speaker button plays a quiet generative soundscape made with the Web Audio
+  API (`src/lib/soundscape.ts`): a faint water hush, sparse kalimba plinks from a major pentatonic scale, a bubbly
+  "bloop" when you click the water, a drop tick on project-card hover and a soft two-note chime per section (warmer and
+  lower at night). Sound is off by default; the slider button next to it sets the volume. Interaction sounds are skipped
+  with reduced motion.
 - **Performance**: three.js is code-split and starts when the browser is idle. Shaders compile asynchronously. One
   render loop drives everything (no React state per frame). Particle motion runs entirely in the vertex shader.
   Foliage is instanced (about 40 draw calls per frame in all). The device-pixel ratio is capped (1.75 desktop, 1.5

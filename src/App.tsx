@@ -1,7 +1,7 @@
 import { MotionConfig } from 'framer-motion'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { profile, sections, type Entry } from './content/portfolio'
-import { AmbientSound } from './lib/ambientSound'
+import { readVolume, Soundscape, writeVolume } from './lib/soundscape'
 import { usePrefersReducedMotion } from './lib/usePrefersReducedMotion'
 import { readNightMode, setPaletteNight, writeNightMode } from './lib/palette'
 import { useScrollBeat } from './lib/useScrollBeat'
@@ -44,6 +44,7 @@ export default function App() {
   const beatRef = useRef(0)
   const [night, setNight] = useState(readNightMode)
   const [sound, setSound] = useState(false)
+  const [volume, setVolume] = useState(readVolume)
   const [drawer, setDrawer] = useState<Entry | null>(null)
   const opener = useRef<HTMLElement | null>(null)
 
@@ -87,14 +88,49 @@ export default function App() {
     return () => el?.classList.remove('is-active')
   }, [active])
 
-  // Ambient sound: off by default, built on the first click of the toggle.
-  const audio = useRef<AmbientSound | null>(null)
+  // Soundscape: off by default, built on the first click of the toggle.
+  const audio = useRef<Soundscape | null>(null)
   useEffect(() => {
     if (!sound && !audio.current) return
-    audio.current ??= new AmbientSound()
+    audio.current ??= new Soundscape()
+    audio.current.setNight(nightRef.current)
+    audio.current.setVolume(volume)
     void audio.current.setEnabled(sound)
+    // Volume and night have their own effects below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sound])
+  useEffect(() => {
+    audio.current?.setVolume(volume)
+    writeVolume(volume)
+  }, [volume])
+  useEffect(() => audio.current?.setNight(night), [night])
   useEffect(() => () => audio.current?.dispose(), [])
+
+  // Interaction sounds (skipped with reduced motion): a soft chime on
+  // arriving at a section, a tiny drop tick on project-card hover.
+  const reducedRef = useRef(reducedMotion)
+  useLayoutEffect(() => {
+    reducedRef.current = reducedMotion
+  }, [reducedMotion])
+  const firstSection = useRef(true)
+  useEffect(() => {
+    if (firstSection.current) {
+      firstSection.current = false
+      return
+    }
+    if (!reducedRef.current) audio.current?.chime(active)
+  }, [active])
+  useEffect(() => {
+    let last: Element | null = null
+    const over = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      const card = (e.target as Element | null)?.closest('#projects .card') ?? null
+      if (card && card !== last && !reducedRef.current) audio.current?.tick()
+      last = card
+    }
+    document.addEventListener('pointerover', over)
+    return () => document.removeEventListener('pointerover', over)
+  }, [])
 
   const onScene = useCallback(
     (s: VortexScene | null) => {
@@ -115,7 +151,7 @@ export default function App() {
     const click = (e: MouseEvent) => {
       const t = e.target as Element | null
       if (t?.closest(INTERACTIVE)) return
-      scene.current?.splashAt(e.clientX, e.clientY)
+      if (scene.current?.splashAt(e.clientX, e.clientY) && !reducedRef.current) audio.current?.bloop()
     }
     window.addEventListener('pointermove', move, { passive: true })
     document.documentElement.addEventListener('pointerleave', leave)
@@ -173,6 +209,8 @@ export default function App() {
         onToggleNight={toggleNight}
         sound={sound}
         onToggleSound={() => setSound((s) => !s)}
+        volume={volume}
+        onVolume={setVolume}
         showSceneControls={show3d}
         go={go}
       />

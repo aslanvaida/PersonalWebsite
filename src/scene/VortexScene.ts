@@ -208,7 +208,8 @@ export class VortexScene {
   }
 
   /** Splash where the pointer ray meets the basin, otherwise on the falls. */
-  splashAt(clientX: number, clientY: number) {
+  /** Splashes the water under the pointer; returns whether it splashed. */
+  splashAt(clientX: number, clientY: number): boolean {
     this.pointerMove(clientX, clientY)
     this.raycaster.setFromCamera(this.ndc, this.camera)
     const hits = this.raycaster.intersectObject(this.basinWater, false)
@@ -222,7 +223,7 @@ export class VortexScene {
         new THREE.Vector3(0, 0, 0),
       )
       const p = new THREE.Vector3()
-      if (!ray.intersectPlane(axisPlane, p)) return
+      if (!ray.intersectPlane(axisPlane, p)) return false
       p.y = THREE.MathUtils.clamp(p.y, 1, WORLD.fallTop - 2)
       const horiz = new THREE.Vector3(p.x, 0, p.z)
       if (horiz.length() > 4.2) horiz.setLength(4.2)
@@ -232,6 +233,7 @@ export class VortexScene {
     s.set(pos.x, pos.y, pos.z, this.time)
     this.splashSlot = (this.splashSlot + 1) % MAX_SPLASH
     this.push = Math.min(1, this.push + 0.6)
+    return true
   }
 
   /** Renders one frame at a fixed size and returns it as a PNG data URL (OG image capture). */

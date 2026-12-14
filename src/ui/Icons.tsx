@@ -91,3 +91,11 @@ export const ExternalIcon = ({ size, ...p }: P) => (
     <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
   </svg>
 )
+export const SlidersIcon = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M6 4v16M18 4v16M12 4v16" />
+    <circle cx="6" cy="14" r="1.8" fill="currentColor" />
+    <circle cx="12" cy="9" r="1.8" fill="currentColor" />
+    <circle cx="18" cy="15" r="1.8" fill="currentColor" />
+  </svg>
+)
