@@ -88,3 +88,41 @@ Production build, 1440x900, tier 3, settled DPR 1.5:
 | scroll 2 | 60  | 17.8   | 21.4   | 0             | –      |
 
 Draw calls: 41 per frame including post passes (forest is 9 instanced meshes), ~0.73M triangles.
+
+## Round 6: sharper scene and detailed train
+
+Production build, 1440x900, tier 3, `scripts/measure-perf.js`.
+
+Before (start of this round):
+
+| where    | fps  | p95 ms | max ms | frames >25 ms | GPU ms | DPR  |
+|----------|------|--------|--------|---------------|--------|------|
+| hero     | 60   | 17.7   | 17.8   | 0             | 13.2   | 1.75 |
+| projects | 60   | 17.6   | 18.1   | 0             | 12.6   | 1.75 |
+| contact  | 60   | 18.1   | 18.6   | 0             | 12.8   | 1.75 |
+| scroll 1 | 58.8 | 19.4   | 29.6   | 7             | –      | 1.75 |
+| scroll 2 | 60   | 18.5   | 20.3   | 0             | –      | 1.5  |
+
+After (branching foliage with a 2048 atlas and normal map, CAS sharpening,
+reflective basin and glass, normal-mapped falls, new train and guideway):
+
+| where    | fps | p95 ms | max ms | frames >25 ms        | GPU ms | DPR  |
+|----------|-----|--------|--------|----------------------|--------|------|
+| hero     | 60  | 17.7   | 29.1   | 2 (first secs after load) | 16.1 | 1.75 |
+| projects | 60  | 17.6   | 17.8   | 0                    | 16.6   | 1.75 |
+| contact  | 60  | 17.7   | 18.3   | 0                    | 15.7   | 1.75 |
+| scroll 1 | 60  | 18.0   | 20.4   | 0                    | –      | 1.75 |
+| scroll 2 | 60  | 18.2   | 20.3   | 0                    | –      | 1.75 |
+
+A further 24 s idle on the hero after settling: 0 frames over 25 ms.
+
+Decisions:
+- MSAA stays at 2x. With 4x (`?msaa=4`) the scaler had to drop to DPR 1.25
+  (hero 56.9 fps, 4 frames over 25 ms); 2x holds DPR 1.75, the sharper trade.
+  CAS (strength 0.25) in the composite restores edge crispness.
+- Adaptive DPR floor raised to 1.25; upgrades wait 4 s after a change so the
+  scaler does not oscillate (the oscillation caused the old scroll hitches).
+- Leaf normal mapping fades out beyond ~85 m and distant crowns drop up to 45%
+  of their cards (whole cards collapse in the vertex shader), which pays for
+  the denser near clusters. Mist particles 60k -> 44k on tier 3.
+- Train: 6.1k triangles, 6 shared materials; closest camera pass 6.1 m.
