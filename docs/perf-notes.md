@@ -188,10 +188,16 @@ with `LazyMotion` (main bundle 133 → 117 KB gzip); three.js in its own chunk.
 
 Lighthouse on the live site, clean runs (nothing else using the GPU):
 
-| | before | after |
-|---|---|---|
-| mobile performance | 87 / 90 | see README summary in the commit |
-| desktop performance | 98 / 99 | |
+| run (two each) | performance | TBT | LCP |
+|---|---|---|---|
+| mobile, before | 87 / 90 | 490 / 420 ms | 1.1 / 0.9 s |
+| mobile, after | 94 / 100 | 100 / 80 ms | 2.0 / 0.9 s |
+| desktop, before | 98 / 99 | 120 / 60 ms | 0.3 / 0.3 s |
+| desktop, after | 100 / 100 | 0 / 0 ms | 0.4 / 0.3 s |
+
+Accessibility, best practices and SEO were 100 in all eight runs. The 2.0 s
+mobile LCP was the first request after the deploy (cold CDN cache; FCP was
+2.0 s too); the next run was 0.9 s.
 
 Local production preview after the change: desktop 100 (TBT 0 ms, LCP 0.4 s);
 mobile 90–100 (TBT 50–410 ms, LCP 0.9 s; the remaining long tasks are the
