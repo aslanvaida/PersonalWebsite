@@ -98,12 +98,19 @@ vec3 hsv2rgb(vec3 c){
   return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
 }
 
-// Light-show palette: slow hue cycle that also drifts with height,
-// kept in the teal → violet → amber family so it never looks garish.
+// Light-show palette: a slow cycle through teal → violet → pink → amber that
+// also drifts with height, so colours roll down the falls.
 vec3 showColor(float y){
-  float h = fract(uHue + y * 0.008);
-  vec3 c = hsv2rgb(vec3(h, 0.62, 1.0));
-  return mix(c, vec3(0.45, 0.95, 1.0), 0.18);
+  float h = fract(uHue + y * 0.008) * 4.0;
+  vec3 c0 = vec3(0.22, 0.92, 1.0);
+  vec3 c1 = vec3(0.55, 0.42, 1.0);
+  vec3 c2 = vec3(1.0, 0.42, 0.72);
+  vec3 c3 = vec3(1.0, 0.70, 0.32);
+  float f = fract(h);
+  f = f * f * (3.0 - 2.0 * f);
+  vec3 a = h < 1.0 ? c0 : h < 2.0 ? c1 : h < 3.0 ? c2 : c3;
+  vec3 b = h < 1.0 ? c1 : h < 2.0 ? c2 : h < 3.0 ? c3 : c0;
+  return mix(a, b, f);
 }
 
 float hash12(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }

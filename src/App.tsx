@@ -1,6 +1,7 @@
 import { MotionConfig } from 'framer-motion'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { profile, sections, type Entry } from './content/portfolio'
+import { AmbientSound } from './lib/ambientSound'
 import { usePrefersReducedMotion } from './lib/usePrefersReducedMotion'
 import { useScrollBeat } from './lib/useScrollBeat'
 import { webglAvailable } from './scene/quality'
@@ -59,6 +60,15 @@ export default function App() {
   const active = useScrollBeat(ids, onBeat)
 
   useEffect(() => applyNight(beatRef.current), [nightOverride, applyNight])
+
+  // Ambient sound: off by default, built on the first click of the toggle.
+  const audio = useRef<AmbientSound | null>(null)
+  useEffect(() => {
+    if (!sound && !audio.current) return
+    audio.current ??= new AmbientSound()
+    void audio.current.setEnabled(sound)
+  }, [sound])
+  useEffect(() => () => audio.current?.dispose(), [])
 
   const onScene = useCallback(
     (s: VortexScene | null) => {
