@@ -67,7 +67,7 @@ export default function Hero({ go }: { go: (id: string) => void }) {
           transition={{ delay: reduced ? 0.4 : 1.7, duration: 0.9 }}
         >
           <a className="btn primary" href="#research" onClick={(e) => (e.preventDefault(), go('research'))}>
-            Read the paper <ArrowIcon size={16} />
+            Read my paper <ArrowIcon size={16} />
           </a>
           <a className="btn" href="#projects" onClick={(e) => (e.preventDefault(), go('projects'))}>
             See projects
