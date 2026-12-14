@@ -76,6 +76,11 @@ export const CloseIcon = ({ size, ...p }: P) => (
     <path d="M6 6l12 12M18 6 6 18" />
   </svg>
 )
+export const ArrowDownIcon = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M12 5v14M6 13l6 6 6-6" />
+  </svg>
+)
 export const ArrowIcon = ({ size, ...p }: P) => (
   <svg {...base(size)} {...p}>
     <path d="M5 12h14M13 6l6 6-6 6" />

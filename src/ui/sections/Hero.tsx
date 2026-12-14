@@ -1,6 +1,6 @@
 import { motion, useReducedMotionConfig } from 'framer-motion'
 import { profile } from '../../content/portfolio'
-import { ArrowIcon } from '../Icons'
+import { ArrowDownIcon, ArrowIcon } from '../Icons'
 
 /**
  * Hero. The name "condenses" like droplets: each letter falls in from a blur.
@@ -42,23 +42,6 @@ export default function Hero({ go }: { go: (id: string) => void }) {
         >
           {profile.role}
         </motion.p>
-        <motion.p
-          className="tagline"
-          initial={{ opacity: 0, y: reduced ? 0 : 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: reduced ? 0.3 : 1.45, duration: 0.9 }}
-        >
-          {(() => {
-            const [before, after] = profile.tagline.split(profile.taglineAccent)
-            return (
-              <>
-                {before}
-                <em className="accent-italic">{profile.taglineAccent}</em>
-                {after}
-              </>
-            )
-          })()}
-        </motion.p>
         <motion.div
           className="ctas"
           initial={{ opacity: 0, y: reduced ? 0 : 12 }}
@@ -75,11 +58,18 @@ export default function Hero({ go }: { go: (id: string) => void }) {
             Contact
           </a>
         </motion.div>
+        <motion.a
+          className="invite"
+          href="#about"
+          onClick={(e) => (e.preventDefault(), go('about'))}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: reduced ? 0.5 : 2.0, duration: 0.9 }}
+        >
+          {profile.invite}
+          <ArrowDownIcon size={18} className="arrow" aria-hidden="true" />
+        </motion.a>
       </div>
-      <a className="scroll-cue" href="#about" onClick={(e) => (e.preventDefault(), go('about'))}>
-        Scroll
-        <span className="line" aria-hidden="true" />
-      </a>
     </section>
   )
 }

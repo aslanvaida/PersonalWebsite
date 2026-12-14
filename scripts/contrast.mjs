@@ -84,11 +84,10 @@ for (const mode of ['day', 'night']) {
   }
   check(mode, 'button text on accent', t.onAccent, hex(t.accent))
   check(mode, 'button text on accent hover', t.onAccent, hex(t.accentHover))
-  // Hero: name and tagline sit on the radial scrim; the role sits on its own pill.
+  // Hero: name and invitation sit on the radial scrim; the role sits on its own pill.
   const heroBg = over(t.heroScrim, b.heroDark)
   check(mode, 'hero name on scrim, darkest hero backdrop', t.ink, heroBg)
-  check(mode, 'hero tagline on scrim, darkest hero backdrop', t.ink, heroBg)
-  check(mode, 'hero tagline accent on scrim, darkest hero backdrop', t.accentInk, heroBg)
+  check(mode, 'hero invitation (accent italic) on scrim, darkest hero backdrop', t.accentInk, heroBg)
   check(mode, 'hero role on pill over scrim', t.accentInk, over(t.glassStrong, heroBg))
 }
 

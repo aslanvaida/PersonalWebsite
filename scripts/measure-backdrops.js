@@ -90,7 +90,7 @@ export async function heroText() {
   const scrim = parse(bs.backgroundImage.match(/color\([^)]*\)|rgba?\([^)]*\)/)[0])
   const SOLID = 0.74 // matches the gradient stop in styles.css
   const out = {}
-  for (const sel of ['.hero h1', '.hero .role', '.hero .tagline']) {
+  for (const sel of ['.hero h1', '.hero .role', '.hero .invite']) {
     const el = document.querySelector(sel)
     const range = document.createRange()
     range.selectNodeContents(el)

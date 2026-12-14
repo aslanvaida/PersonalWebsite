@@ -23,7 +23,7 @@ npm run lint       # oxlint
 
 All text lives in **`src/content/portfolio.ts`**. Nothing in `src/scene` needs to change when you update it.
 
-- `profile`: name, tagline, email, links, bio, résumé file name.
+- `profile`: name, role, hero invitation, split-flap board text, emails, links, bio, résumé file name.
 - `publication`, `education`, `experience`, `hackathons`, `projects`, `leadership`, `skills`.
 - Each project / hackathon is an `Entry`: `bullets` (2–3, shown on the card), `details` (shown in the drawer), `stack`,
   `metrics` (numbers that count up), `links`.

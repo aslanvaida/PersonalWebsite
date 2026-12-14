@@ -60,10 +60,14 @@ export const profile = {
   name: 'Aslan Shaukat Vaida',
   shortName: 'Aslan Vaida',
   role: 'Aspiring Full-Stack & ML Engineer',
-  tagline:
-    'I build AI that holds up under pressure, from NeurIPS research on adversarial attacks to real-time systems that stream live.',
-  /** Part of the tagline set in the italic display face. */
-  taglineAccent: 'holds up under pressure',
+  /** Hero invitation; it doubles as the scroll cue. */
+  invite: 'Have a scroll through my portfolio!',
+  /** Split-flap board in the hero. */
+  board: {
+    label: 'Computer Science Undergraduate at NTU Singapore',
+    rows: ['COMPUTER SCIENCE UNDERGRADUATE', '@ NTU SINGAPORE'],
+    compact: ['CS UNDERGRAD @ NTU SG'],
+  },
   location: 'Singapore',
   emails: [
     { label: 'Personal', address: 'aslanshaukat@gmail.com' },
