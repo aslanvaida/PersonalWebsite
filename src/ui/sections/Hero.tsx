@@ -1,6 +1,7 @@
 import { motion, useReducedMotionConfig } from 'framer-motion'
 import { profile } from '../../content/portfolio'
 import { ArrowDownIcon, ArrowIcon } from '../Icons'
+import SplitFlap from '../SplitFlap'
 
 /**
  * Hero. The name "condenses" like droplets: each letter falls in from a blur.
@@ -13,6 +14,7 @@ export default function Hero({ go }: { go: (id: string) => void }) {
   return (
     <section id="hero" className="hero" aria-labelledby="hero-title">
       <div className="hero-inner">
+        <SplitFlap label={profile.board.label} rows={profile.board.rows} compact={profile.board.compact} reduced={!!reduced} />
         <h1 id="hero-title" aria-label={profile.name}>
           {words.map((w, wi) => (
             <span className="word" key={wi} aria-hidden="true">

@@ -662,6 +662,114 @@ button.chip:hover {
   z-index: -1;
   background: radial-gradient(closest-side, var(--hero-scrim) 0 74%, transparent 100%);
 }
+/* Split-flap departures board (fixed colours: it is an object in the scene,
+   not part of the day/night UI palette). */
+.board {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: 0 auto 18px;
+  --tile-w: 17px;
+  --tile-h: 26px;
+  --tile-fs: 15px;
+}
+.board-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 3px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.board-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f2b661;
+  box-shadow: 0 0 6px rgba(242, 182, 97, 0.8);
+  animation: blink 1.4s steps(2, jump-none) infinite;
+}
+@keyframes blink {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.25;
+  }
+}
+.board-row {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 6px;
+  background: #0b1412;
+  box-shadow: 0 6px 18px rgba(14, 42, 36, 0.25);
+}
+.flap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--tile-w);
+  height: var(--tile-h);
+  border-radius: 2.5px;
+  background: linear-gradient(#1a2925 0 50%, #14201d 50% 100%);
+  color: #f2fbf8;
+  font-family: var(--font-mono);
+  font-size: var(--tile-fs);
+  font-weight: 500;
+  line-height: 1;
+  perspective: 60px;
+}
+.flap.gap {
+  background: #101a17;
+}
+/* Seam across the middle of each tile. */
+.flap::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(0, 0, 0, 0.75);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.flap[data-flip='a'] {
+  animation: flap-a 90ms ease-out;
+}
+.flap[data-flip='b'] {
+  animation: flap-b 90ms ease-out;
+}
+@keyframes flap-a {
+  from {
+    transform: rotateX(-70deg);
+  }
+}
+@keyframes flap-b {
+  from {
+    transform: rotateX(-70deg);
+  }
+}
+@media (max-width: 860px) {
+  .board {
+    --tile-w: 14px;
+    --tile-h: 22px;
+    --tile-fs: 12.5px;
+  }
+}
+@media (max-width: 640px) {
+  .board {
+    --tile-w: 13px;
+    --tile-h: 21px;
+    --tile-fs: 12px;
+  }
+}
+
 .hero h1 {
   font-size: var(--fs-hero);
   line-height: 0.95;
@@ -1360,6 +1468,10 @@ dialog.drawer[open]::backdrop {
     scroll-behavior: auto;
   }
   .invite .arrow {
+    animation: none;
+  }
+  .board-dot,
+  .flap[data-flip] {
     animation: none;
   }
   .card,
