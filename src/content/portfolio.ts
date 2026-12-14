@@ -319,7 +319,7 @@ export const leadership: Entry[] = [
     id: 'ntums',
     title: 'NTU Muslim Society',
     subtitle: 'Publicity and Finance',
-    bullets: ['Created content for a 1,000+ follower Instagram.'],
+    bullets: [],
   },
 ]
 
