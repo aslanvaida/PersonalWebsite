@@ -160,3 +160,14 @@ Causes found (hiding layers one at a time: particles removed ~2/3 of pops):
   order is now water 1, rim 2, glass 3, falls 4/5, particles 6, glow 7.
 - All water and particle animation reads one uTime; its dt is now smoothed
   (rAF jitter of a few ms made fast motion judder), hitches pass through.
+
+After round 7 (night default, flicker fixes, soundscape), production build,
+1440x900:
+
+| where    | fps | p95 ms | max ms | frames >25 ms | GPU ms | DPR  |
+|----------|-----|--------|--------|---------------|--------|------|
+| hero     | 60  | 17.5   | 17.9   | 0             | 12.6   | 1.75 |
+| projects | 60  | 17.4   | 17.8   | 0             | 13.6   | 1.75 |
+| contact  | 60  | 17.4   | 17.9   | 0             | 15.7   | 1.75 |
+| scroll 1 | 60  | 17.7   | 20.0   | 0             | –      | 1.75 |
+| scroll 2 | 60  | 17.7   | 20.3   | 0             | –      | 1.75 |
