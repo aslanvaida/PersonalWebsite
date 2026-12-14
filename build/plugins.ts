@@ -16,15 +16,16 @@ const entry = (e: c.Entry) =>
  * src/content/portfolio.ts at build time. Visitors without JavaScript (and
  * simple crawlers) get every fact; nothing is duplicated by hand.
  */
+/** The live site. og:image, twitter:image, og:url and the canonical link use it. */
+const PRODUCTION_URL = 'https://aslanvaida.vercel.app'
+
 export function noscriptContent(): Plugin {
   return {
     name: 'portfolio-noscript',
     transformIndexHtml(html, ctx) {
-      // Link previews need absolute URLs. On Vercel the production domain comes from
-      // VERCEL_PROJECT_PRODUCTION_URL (it follows a custom domain once one is added);
-      // SITE_URL (e.g. https://example.com) overrides it for other hosts.
-      const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL
-      const site = (process.env.SITE_URL || (vercel ? `https://${vercel}` : '')).replace(/\/$/, '')
+      // Link previews need absolute URLs. SITE_URL overrides the production address
+      // (set it in Vercel, or change PRODUCTION_URL, when a custom domain is added).
+      const site = (process.env.SITE_URL || PRODUCTION_URL).replace(/\/$/, '')
       if (site && ctx.server === undefined) {
         const abs = `${site}/`
         html = html

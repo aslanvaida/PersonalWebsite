@@ -1,6 +1,6 @@
 # Aslan Shaukat Vaida · portfolio
 
-**Live:** _LIVE_URL_
+**Live:** https://aslanvaida.vercel.app
 
 ![The night hero: the name over a 3D rain vortex at night](docs/hero-night.jpg)
 
@@ -53,13 +53,13 @@ The site is deployed on Vercel from the `main` branch: every push to `main` depl
 branch or pull request gets a preview URL. `vercel.json` sets the build (`npm run build` → `dist`), long-lived caching
 for hashed assets and fonts, and security headers.
 
-**Absolute social-preview URLs**: link previews (LinkedIn, Slack, X) need absolute URLs. At build time on Vercel,
-`og:image`, `twitter:image`, `og:url` and the canonical link are rewritten to the production domain
-(`VERCEL_PROJECT_PRODUCTION_URL`), so they follow a custom domain automatically. Elsewhere, set `SITE_URL`
-(e.g. `SITE_URL=https://example.com npm run build`).
+**Absolute social-preview URLs**: link previews (LinkedIn, Slack, X) need absolute URLs. At build time, `og:image`,
+`twitter:image`, `og:url` and the canonical link are rewritten to `PRODUCTION_URL` in `build/plugins.ts`
+(https://aslanvaida.vercel.app). A `SITE_URL` environment variable overrides it.
 
-**Custom domain**: in the Vercel project, Settings → Domains → Add, then follow the DNS records it shows. Redeploy once
-the domain is active so the preview URLs pick it up.
+**Custom domain**: in the Vercel project, Settings → Domains → Add, then add the DNS records it shows at your registrar.
+Once the domain is active, change `PRODUCTION_URL` in `build/plugins.ts` (or set `SITE_URL` in Vercel's environment
+variables) and redeploy, so link previews use the new domain.
 
 ## How it's built
 
