@@ -46,7 +46,13 @@ function addWind(mat: THREE.MeshStandardMaterial, u: SharedUniforms, amount: num
   }
 }
 
-export function createTerraces(u: SharedUniforms, envMap: THREE.Texture, counts: { bushes: number; trees: number }) {
+export function createTerraces(
+  u: SharedUniforms,
+  envMap: THREE.Texture,
+  counts: { bushes: number; trees: number },
+  /** Camera flight samples; foliage near (and below) them is skipped. */
+  clear: THREE.Vector3[] = [],
+) {
   const group = new THREE.Group()
   const rand = mulberry32(20261214)
 
@@ -131,7 +137,11 @@ export function createTerraces(u: SharedUniforms, envMap: THREE.Texture, counts:
       const k = Math.round((n * area[i]) / totalArea)
       for (let j = 0; j < k; j++) {
         const r = Math.sqrt(THREE.MathUtils.lerp((t.inner + 2.1) ** 2, (t.outer - 0.4) ** 2, rand()))
-        out.push({ r, a: rand() * Math.PI * 2, y: t.y })
+        const a = rand() * Math.PI * 2
+        const x = Math.cos(a) * r
+        const z = Math.sin(a) * r
+        if (clear.some((c) => c.y < t.y + 11 && (c.x - x) ** 2 + (c.z - z) ** 2 < 90)) continue
+        out.push({ r, a, y: t.y })
       }
     })
     return out

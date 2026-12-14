@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { createBasin } from './Basin'
-import { CameraRig } from './CameraRig'
+import { CameraRig, flightPath } from './CameraRig'
 import { createLightShow } from './LightShow'
 import { createOculus } from './Oculus'
 import { createParticles } from './Particles'
@@ -104,7 +104,7 @@ export class VortexScene {
     this.scene.add(this.oculus.group)
     this.parts.push(this.oculus)
 
-    this.terraces = createTerraces(this.u, env, { bushes: this.quality.bushes, trees: this.quality.trees })
+    this.terraces = createTerraces(this.u, env, { bushes: this.quality.bushes, trees: this.quality.trees }, flightPath())
     this.scene.add(this.terraces.group)
     this.parts.push(this.terraces)
 
