@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { profile } from '../../content/portfolio'
-import { asset } from '../../lib/asset'
+import { asset, HAS_RESUME } from '../../lib/asset'
 import { CheckIcon, CopyIcon, DownloadIcon, GitHubIcon, LinkedInIcon, MailIcon } from '../Icons'
 import { Item, Reveal } from '../motion'
 
@@ -14,7 +14,19 @@ export default function Contact() {
     try {
       await navigator.clipboard.writeText(address)
     } catch {
-      ok = false
+      // Some in-app browsers deny the async clipboard; fall back to a selection copy.
+      const ta = document.createElement('textarea')
+      ta.value = address
+      ta.setAttribute('readonly', '')
+      ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none'
+      document.body.appendChild(ta)
+      ta.select()
+      try {
+        ok = document.execCommand('copy')
+      } catch {
+        ok = false
+      }
+      ta.remove()
     }
     setCopied({ address, ok })
     window.clearTimeout(timer.current)
@@ -71,9 +83,11 @@ export default function Contact() {
             <a className="btn" href={profile.links.github} target="_blank" rel="noopener noreferrer">
               <GitHubIcon size={17} /> GitHub
             </a>
-            <a className="btn primary" href={asset(profile.resume)} download>
-              <DownloadIcon size={17} /> Download résumé
-            </a>
+            {HAS_RESUME && (
+              <a className="btn primary" href={asset(profile.resume)} download>
+                <DownloadIcon size={17} /> Download résumé
+              </a>
+            )}
           </Item>
         </Reveal>
       </div>

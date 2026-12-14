@@ -1,5 +1,5 @@
 import { profile } from '../content/portfolio'
-import { asset } from '../lib/asset'
+import { asset, HAS_RESUME } from '../lib/asset'
 import { DownloadIcon, MoonIcon, SunIcon } from './Icons'
 import SoundControl from './SoundControl'
 
@@ -43,9 +43,11 @@ export default function Header({ night, onToggleNight, sound, onToggleSound, vol
           {night ? <MoonIcon /> : <SunIcon />}
         </button>
         {showSceneControls && <SoundControl sound={sound} onToggle={onToggleSound} volume={volume} onVolume={onVolume} />}
-        <a className="pill-link" href={asset(profile.resume)} download aria-label="Download résumé (PDF)">
-          <DownloadIcon size={16} /> <span className="long">Résumé</span>
-        </a>
+        {HAS_RESUME && (
+          <a className="pill-link" href={asset(profile.resume)} download aria-label="Download résumé (PDF)">
+            <DownloadIcon size={16} /> <span className="long">Résumé</span>
+          </a>
+        )}
       </div>
     </header>
   )

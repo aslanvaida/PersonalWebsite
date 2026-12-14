@@ -20,11 +20,13 @@ export function noscriptContent(): Plugin {
   return {
     name: 'portfolio-noscript',
     transformIndexHtml(html, ctx) {
-      // Social scrapers need absolute image URLs: set SITE_URL (e.g. https://aslanvaida.github.io) at build time.
-      const site = process.env.SITE_URL?.replace(/\/$/, '')
+      // Link previews need absolute URLs. On Vercel the production domain comes from
+      // VERCEL_PROJECT_PRODUCTION_URL (it follows a custom domain once one is added);
+      // SITE_URL (e.g. https://example.com) overrides it for other hosts.
+      const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL
+      const site = (process.env.SITE_URL || (vercel ? `https://${vercel}` : '')).replace(/\/$/, '')
       if (site && ctx.server === undefined) {
-        const base = process.env.BASE_PATH && !/\.github\.io\/?$/.test(process.env.BASE_PATH) ? process.env.BASE_PATH.replace(/\/?$/, '/') : '/'
-        const abs = `${site}${base}`
+        const abs = `${site}/`
         html = html
           .replace(/content="[^"]*og\.jpg"/g, `content="${abs}og.jpg"`)
           .replace('</title>', `</title>\n    <link rel="canonical" href="${abs}" />\n    <meta property="og:url" content="${abs}" />`)

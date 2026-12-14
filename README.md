@@ -1,5 +1,9 @@
 # Aslan Shaukat Vaida · portfolio
 
+**Live:** _LIVE_URL_
+
+![The night hero: the name over a 3D rain vortex at night](docs/hero-night.jpg)
+
 A single-page, scroll-driven portfolio. The background is a real-time WebGL scene inspired by an indoor rain vortex: a
 40 m waterfall pouring through a glass oculus into a basin ringed by terraced forest. As you scroll, the camera spirals up
 around the falls and each section appears as a glass panel at its own point on the path. The night light-show is the
@@ -7,16 +11,19 @@ default look (it peaks at the Contact section); the sun/moon toggle switches to 
 
 Everything in the scene is procedural (Three.js, no photos or downloaded models). All content is real DOM text.
 
+**Stack:** Three.js (custom GLSL shaders), React 19, TypeScript, Vite, Framer Motion, Web Audio. Hosted on Vercel.
+
 ## Quick start
 
-Needs Node 20+.
+Needs Node 26 (pinned in `package.json` `engines`).
 
 ```bash
-npm install
+npm ci
 npm run dev        # http://localhost:5173
 npm run build      # type-check + production build into dist/
 npm run preview    # serve dist/ locally
 npm run lint       # oxlint
+npm run contrast   # WCAG AA check of every text colour, day and night
 ```
 
 ## Editing content
@@ -34,26 +41,25 @@ All text lives in **`src/content/portfolio.ts`**. Nothing in `src/scene` needs t
 The build also generates a plain-HTML `<noscript>` version of the whole page from this file (`build/plugins.ts`), so
 visitors without JavaScript and simple crawlers still get every fact.
 
-### Files you need to add
+### Résumé and preview image
 
-- **`public/resume.pdf`**: the résumé. The header, About and Contact buttons link to it.
+- **`public/resume.pdf`**: the résumé. The header, About and Contact download buttons only appear when this file exists
+  at build time, so the site never shows a broken link. Add the PDF, commit, push, and the next deploy shows them.
 - `public/og.jpg` is the social preview image (1200×630), rendered from the scene. Replace it if you like.
 
 ## Deploying
 
-The output is a static site in `dist/`.
+The site is deployed on Vercel from the `main` branch: every push to `main` deploys to production, and every other
+branch or pull request gets a preview URL. `vercel.json` sets the build (`npm run build` → `dist`), long-lived caching
+for hashed assets and fonts, and security headers.
 
-**Vercel**: import the repo. Framework preset "Vite", build `npm run build`, output `dist`. Nothing else is needed.
+**Absolute social-preview URLs**: link previews (LinkedIn, Slack, X) need absolute URLs. At build time on Vercel,
+`og:image`, `twitter:image`, `og:url` and the canonical link are rewritten to the production domain
+(`VERCEL_PROJECT_PRODUCTION_URL`), so they follow a custom domain automatically. Elsewhere, set `SITE_URL`
+(e.g. `SITE_URL=https://example.com npm run build`).
 
-**GitHub Pages**: `.github/workflows/deploy.yml` builds and deploys on every push to `main`.
-
-1. Push to a GitHub repo, then go to Settings → Pages → Source: "GitHub Actions".
-2. The workflow sets `BASE_PATH=/<repo-name>/`. If the repo is named `<user>.github.io`, the site is served from the root
-   automatically.
-
-**Absolute social-preview URLs**: link previews (LinkedIn, Slack, X) need an absolute image URL. Set `SITE_URL` at build
-time, for example `SITE_URL=https://aslanvaida.github.io npm run build`, or add it to the workflow's `env`. This also adds
-`og:url` and a canonical link.
+**Custom domain**: in the Vercel project, Settings → Domains → Add, then follow the DNS records it shows. Redeploy once
+the domain is active so the preview URLs pick it up.
 
 ## How it's built
 
@@ -74,14 +80,14 @@ src/
     Post.ts              one post pass: half-res bloom, ACES, vignette, grain
     LightShow.ts         lights, fog, day ↔ night blend, light-show colour
     Sky.ts               procedural sky and PMREM environment map
-    PerfOverlay.ts       ?perf frame-time overlay
+    PerfOverlay.ts       ?perf frame-time overlay (debug builds only)
     quality.ts           device / GPU tier detection
     shared.ts            shared uniforms and GLSL (noise, haze, palette, pointer push)
   ui/                    React overlay (sections, drawer, header, progress nav)
   lib/                   scroll → beat mapping, palette night value, soundscape, hooks
-build/plugins.ts         noscript generator, dev-only capture endpoint
-scripts/                 contrast check and backdrop measurement
-reference/               reference photo, side-by-side comparisons, performance notes
+build/plugins.ts         noscript generator, absolute social URLs, dev-only capture endpoint
+scripts/                 contrast check, backdrop, frame-time and flicker measurement
+docs/                    performance notes, README screenshot
 ```
 
 - **Scroll**: native scrolling (no scroll-jacking). `useScrollBeat` turns scroll position into a continuous beat
@@ -97,7 +103,7 @@ reference/               reference photo, side-by-side comparisons, performance 
   render loop drives everything (no React state per frame). Particle motion runs entirely in the vertex shader.
   Foliage is instanced (about 40 draw calls per frame in all). The device-pixel ratio is capped (1.75 desktop, 1.5
   phones) and stepped down automatically if frames slow, then particles, foliage and bloom are shed. Rendering pauses
-  while the tab is hidden. Numbers are in `reference/perf-notes.md`.
+  while the tab is hidden. Numbers are in `docs/perf-notes.md`.
 - **Device tiers** (`quality.ts`): 60k particles on strong desktop GPUs, 40k on mid-range, 18k and 8k below that.
   Tiers 0–1 skip the post pass. Software renderers (SwiftShader, llvmpipe) and browsers without WebGL get the static
   CSS background, with all content intact.
@@ -106,6 +112,9 @@ reference/               reference photo, side-by-side comparisons, performance 
   button. With `prefers-reduced-motion`, the camera flight is replaced by a near-still wide view and panels simply fade.
 
 ### Testing switches
+
+The `?perf`, `?clean` and `?tier` switches only exist in `npm run dev`. The deployed site ignores them. To measure a
+production build locally with them, build with `VITE_DEBUG_TOOLS=1 npm run build` (never on Vercel).
 
 | URL parameter | Effect |
 |---|---|
@@ -133,6 +142,6 @@ After changing a colour token, or after a scene change that makes the backdrop d
 ### Regenerating the OG image
 
 With `npm run dev` running, the dev server accepts a PNG data URL at `POST /__og-capture` and writes it to
-`public/og.png` (or to `reference/compare/<name>.png` with `?name=<name>`). In the browser console,
+`public/og.png` (or to `reference/compare/<name>.png` with `?name=<name>`; `reference/` is git-ignored). In the browser console,
 `window.__scene.capture(1200, 630)` renders the current view at that size (`window.__scene` is exposed in dev and
 with `?perf`). The committed image was captured this way and converted to JPEG.

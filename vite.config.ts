@@ -1,17 +1,15 @@
+import { existsSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { noscriptContent, ogCapture } from './build/plugins.ts'
 
-// BASE_PATH is set by the GitHub Pages workflow (e.g. /portfolio/).
-// A user site repo (<name>.github.io) and Vercel are served from the root.
-function basePath(): string {
-  const raw = process.env.BASE_PATH ?? '/'
-  if (/\.github\.io\/?$/.test(raw)) return '/'
-  return raw.endsWith('/') ? raw : `${raw}/`
-}
-
+// Served from the site root on Vercel.
 export default defineConfig({
-  base: basePath(),
+  base: '/',
+  define: {
+    // Résumé links only render once public/resume.pdf exists.
+    __HAS_RESUME__: JSON.stringify(existsSync('public/resume.pdf')),
+  },
   plugins: [react(), noscriptContent(), ogCapture()],
   build: {
     target: 'es2022',

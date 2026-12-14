@@ -1,5 +1,5 @@
 import { education, profile } from '../../content/portfolio'
-import { asset } from '../../lib/asset'
+import { asset, HAS_RESUME } from '../../lib/asset'
 import { DownloadIcon, GitHubIcon, LinkedInIcon, MailIcon } from '../Icons'
 import { Item, Reveal } from '../motion'
 
@@ -66,11 +66,13 @@ export default function About() {
                   <GitHubIcon size={15} /> GitHub
                 </a>
               </li>
-              <li>
-                <a className="chip accent" href={asset(profile.resume)} download>
-                  <DownloadIcon size={15} /> Résumé
-                </a>
-              </li>
+              {HAS_RESUME && (
+                <li>
+                  <a className="chip accent" href={asset(profile.resume)} download>
+                    <DownloadIcon size={15} /> Résumé
+                  </a>
+                </li>
+              )}
             </ul>
           </Item>
         </Reveal>

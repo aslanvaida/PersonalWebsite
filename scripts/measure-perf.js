@@ -1,5 +1,5 @@
 /**
- * Frame-time measurement used for reference/perf-notes.md. On the production
+ * Frame-time measurement used for docs/perf-notes.md. On the production
  * preview with ?perf, in the console:
  *   const p = await import('/scripts/measure-perf.js')   // dev server only
  * or paste the body. Returns fps / p95 / max / frames over 25 ms per section

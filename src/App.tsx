@@ -2,6 +2,7 @@ import { MotionConfig } from 'framer-motion'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { profile, sections, type Entry } from './content/portfolio'
 import { readVolume, Soundscape, writeVolume } from './lib/soundscape'
+import { debugParam } from './lib/debug'
 import { usePrefersReducedMotion } from './lib/usePrefersReducedMotion'
 import { readNightMode, setPaletteNight, writeNightMode } from './lib/palette'
 import { useScrollBeat } from './lib/useScrollBeat'
@@ -36,8 +37,8 @@ export default function App() {
     const param = new URLSearchParams(location.search)
     if (param.get('webgl') === '0') return false
     if (!webglAvailable()) return false
-    // ?tier=N forces the scene on (testing); otherwise skip software GPUs.
-    return param.has('tier') || !isSoftwareRenderer()
+    // ?tier=N forces the scene on (debug builds); otherwise skip software GPUs.
+    return debugParam('tier') !== null || !isSoftwareRenderer()
   })
   const [sceneFailed, setSceneFailed] = useState(false)
   const scene = useRef<VortexScene | null>(null)

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { DEBUG_TOOLS } from '../lib/debug'
 import { WORLD } from './shared'
 
 /**
@@ -97,7 +98,7 @@ export class CameraRig {
   }
 
   update(beat: number, time: number, reduced: boolean) {
-    if (import.meta.env.DEV) {
+    if (DEBUG_TOOLS) {
       const o = (window as unknown as { __cam?: number[] }).__cam
       if (o) {
         this.camera.position.set(o[0], o[1], o[2])

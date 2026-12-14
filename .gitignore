@@ -1,4 +1,24 @@
+# dependencies and build output
 node_modules
 dist
-.DS_Store
+*.tsbuildinfo
+
+# deploy and local config
+.vercel
+.env*
 *.local
+
+# OS and editor
+.DS_Store
+.idea
+.vscode/*
+!.vscode/extensions.json
+
+# logs
+*.log
+npm-debug.log*
+
+# local reference material and benchmark output: the reference photo is
+# copyrighted and the comparisons contain it, so none of this is published
+reference/
+public/og.png

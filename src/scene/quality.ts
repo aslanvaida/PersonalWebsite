@@ -1,3 +1,4 @@
+import { debugParam } from '../lib/debug'
 /**
  * Device / GPU tier detection. Decides particle counts, DPR cap and effects
  * before the scene is built; the render loop then fine-tunes DPR at runtime.
@@ -90,7 +91,7 @@ export function detectQuality(): Quality {
     q.forest *= 0.7
     q.dprCap = Math.min(q.dprCap, 1.5)
   }
-  const forced = new URLSearchParams(location.search).get('tier')
+  const forced = debugParam('tier')
   if (forced && /^[0-3]$/.test(forced)) return { ...q, ...PRESETS[Number(forced) as Tier], tier: Number(forced) as Tier }
   return q
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { VortexScene } from '../scene/VortexScene'
 import { detectQuality } from '../scene/quality'
+import { DEBUG_TOOLS, debugParam } from '../lib/debug'
 
 type Props = {
   reducedMotion: boolean
@@ -36,7 +37,7 @@ export default function SceneCanvas({ reducedMotion, onScene, onFail }: Props) {
           onReady: () => setReady(true),
         })
         sceneRef.current = scene
-        if (import.meta.env.DEV || location.search.includes('perf')) (window as unknown as { __scene?: VortexScene }).__scene = scene
+        if (DEBUG_TOOLS && (import.meta.env.DEV || debugParam('perf') !== null)) (window as unknown as { __scene?: VortexScene }).__scene = scene
         onScene?.(scene)
       })
       .catch((err) => {

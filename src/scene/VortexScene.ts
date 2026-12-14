@@ -14,6 +14,7 @@ import { createSharedUniforms, MAX_SPLASH, WORLD } from './shared'
 import { createEnvironment, createSky } from './Sky'
 import { createWaterfall } from './Waterfall'
 import { PerfOverlay } from './PerfOverlay'
+import { DEBUG_TOOLS, debugParam } from '../lib/debug'
 
 export type SceneOptions = {
   quality: Quality
@@ -118,7 +119,7 @@ export class VortexScene {
 
     // 2x MSAA: 4x cost ~2.5 ms more per frame on this scene, which forced DPR
     // down to 1.25; 2x samples at a higher DPR is the sharper trade.
-    const msaa = Number(new URLSearchParams(location.search).get("msaa")) || 2
+    const msaa = Number(debugParam('msaa')) || 2
     if (this.quality.post) this.post = new Post(msaa)
 
     this.roof = createRoof(this.u, env, this.quality.roof)
@@ -153,7 +154,7 @@ export class VortexScene {
 
     this.lights = createLightShow(this.renderer, this.scene, this.camera, this.u, this.post)
 
-    if (new URLSearchParams(location.search).has('perf')) this.perf = new PerfOverlay()
+    if (DEBUG_TOOLS && debugParam('perf') !== null) this.perf = new PerfOverlay()
     this.resize()
     window.addEventListener('resize', this.resize)
     document.addEventListener('visibilitychange', this.onVisibility)
