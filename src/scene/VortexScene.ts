@@ -9,6 +9,7 @@ import { createSharedUniforms, MAX_SPLASH, WORLD } from './shared'
 import { createEnvironment, createSky } from './Sky'
 import { createTerraces } from './Terraces'
 import { createWaterfall } from './Waterfall'
+import { PerfOverlay } from './PerfOverlay'
 
 export type SceneOptions = {
   quality: Quality
@@ -64,11 +65,17 @@ export class VortexScene {
   private parts: { dispose(): void }[] = []
   private oculus: ReturnType<typeof createOculus>
   private terraces: ReturnType<typeof createTerraces>
+  private particles: ReturnType<typeof createParticles>
+  private falls: ReturnType<typeof createWaterfall>
+  /** 0 = full quality for the detected tier; each step sheds load. */
+  private shed = 0
+
   private lights: ReturnType<typeof createLightShow>
   private envTarget: THREE.WebGLRenderTarget
   private basinWater: THREE.Mesh
 
   private canvas: HTMLCanvasElement
+  private perf: PerfOverlay | null = null
 
   constructor(canvas: HTMLCanvasElement, opts: SceneOptions) {
     this.canvas = canvas
@@ -115,15 +122,18 @@ export class VortexScene {
 
     const falls = createWaterfall(this.u, this.quality.sheetSegments)
     falls.setGlowVisible(this.quality.bloom)
+    this.falls = falls
     this.scene.add(falls.group)
     this.parts.push(falls)
 
     const particles = createParticles(this.u, this.quality.particles)
+    this.particles = particles
     this.scene.add(particles.object)
     this.parts.push(particles)
 
     this.lights = createLightShow(this.renderer, this.scene, this.camera, this.u)
 
+    if (new URLSearchParams(location.search).has('perf')) this.perf = new PerfOverlay()
     this.resize()
     window.addEventListener('resize', this.resize)
     document.addEventListener('visibilitychange', this.onVisibility)
@@ -209,6 +219,25 @@ export class VortexScene {
     return url
   }
 
+  /**
+   * Perf tooling: renders n frames back to back, forcing the GPU to finish
+   * each one, and returns the mean cost in ms. Unlike rAF intervals this is
+   * not capped by vsync, so it shows the real headroom.
+   */
+  bench(n = 60): number {
+    const gl = this.renderer.getContext()
+    const px = new Uint8Array(4)
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)
+    const t0 = performance.now()
+    for (let i = 0; i < n; i++) {
+      this.time += 1 / 60
+      this.u.uTime.value = this.time
+      this.lights.render()
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)
+    }
+    return (performance.now() - t0) / n
+  }
+
   dispose() {
     this.disposed = true
     this.stop()
@@ -216,6 +245,7 @@ export class VortexScene {
     document.removeEventListener('visibilitychange', this.onVisibility)
     this.parts.forEach((p) => p.dispose())
     this.lights.dispose()
+    this.perf?.dispose()
     this.envTarget.dispose()
     this.renderer.dispose()
   }
@@ -251,23 +281,44 @@ export class VortexScene {
     this.u.uPixelRatio.value = this.dpr
   }
 
-  private adaptResolution(dt: number) {
+  /**
+   * Adaptive quality, in the spirit of drei's PerformanceMonitor + AdaptiveDpr:
+   * every 60 frames, if the average frame is slower than ~52 fps, first lower
+   * DPR in 0.25 steps (down to 1), then shed load (particles, foliage, glow).
+   * Fast frames slowly restore DPR, then load. Frames while the tab was
+   * throttled are ignored.
+   */
+  private adapt(dt: number) {
+    if (dt >= 0.1) return
     this.frameTimes.push(dt)
-    if (this.frameTimes.length < 90) return
+    if (this.frameTimes.length < 60) return
     const avg = this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length
     this.frameTimes.length = 0
-    const now = this.time
-    if (now - this.lastAdjust < 2) return
-    if (avg > 1 / 50 && this.dpr > 0.75) {
-      this.dpr = Math.max(0.75, this.dpr - 0.25)
-      this.lastAdjust = now
-      this.resize()
-    } else if (avg < 1 / 58 && this.upgrades < 2 && this.dpr < Math.min(window.devicePixelRatio || 1, this.quality.dprCap)) {
-      this.dpr = Math.min(this.dpr + 0.25, this.quality.dprCap)
+    if (this.time - this.lastAdjust < 1.5) return
+    const cap = Math.min(window.devicePixelRatio || 1, this.quality.dprCap)
+    const floor = Math.min(1, cap)
+    if (avg > 1 / 52) {
+      this.lastAdjust = this.time
+      if (this.dpr > floor) {
+        this.dpr = Math.max(floor, this.dpr - 0.25)
+        this.resize()
+      } else if (this.shed < 3) this.setShed(this.shed + 1)
+    } else if (avg < 1 / 58.5 && this.upgrades < 4) {
+      this.lastAdjust = this.time
+      if (this.shed > 0) this.setShed(this.shed - 1)
+      else if (this.dpr < cap) {
+        this.dpr = Math.min(cap, this.dpr + 0.25)
+        this.resize()
+      }
       this.upgrades++
-      this.lastAdjust = now
-      this.resize()
     }
+  }
+
+  private setShed(level: number) {
+    this.shed = level
+    this.particles.setFraction([1, 0.65, 0.45, 0.3][level])
+    this.terraces.setDensity([1, 0.8, 0.6, 0.45][level])
+    this.falls.setGlowVisible(this.quality.bloom && level < 2)
   }
 
   private updatePointer(dt: number) {
@@ -303,10 +354,11 @@ export class VortexScene {
     this.time += dt
     this.u.uTime.value = this.time
 
-    // Skill convention: frame-rate-independent eased scroll.
-    const k = 1 - Math.pow(1 - 0.14, rawDt * 60)
-    const diff = this.beatGoal - this.beat
-    this.beat = Math.abs(diff) > 0.00015 ? this.beat + diff * k : this.beatGoal
+    // Frame-rate-independent damping of the scroll beat. lambda ≈ 9.05 is the
+    // skill's "0.14 per 60 Hz frame"; camera position and look-at both come
+    // from this one smoothed value, so they never fight.
+    this.beat = THREE.MathUtils.damp(this.beat, this.beatGoal, 9.05, rawDt)
+    if (Math.abs(this.beatGoal - this.beat) < 0.00015) this.beat = this.beatGoal
 
     this.night += (this.nightGoal - this.night) * (1 - Math.exp(-rawDt * 1.6))
     this.u.uNight.value = this.night
@@ -324,7 +376,8 @@ export class VortexScene {
     this.terraces.update(this.night)
 
     this.lights.render()
-    this.adaptResolution(rawDt)
+    this.adapt(rawDt)
+    this.perf?.tick(rawDt, this.renderer, this.dpr)
 
     if (!this.readyFired) {
       this.readyFired = true

@@ -19,12 +19,12 @@ export type Quality = {
 }
 
 const PRESETS: Record<Tier, Omit<Quality, 'tier' | 'mobile'>> = {
-  0: { particles: 14_000, dprCap: 1, bloom: false, bushes: 500, trees: 120, sheetSegments: [48, 60], domeRings: 10 },
-  1: { particles: 36_000, dprCap: 1.5, bloom: true, bushes: 1000, trees: 220, sheetSegments: [72, 100], domeRings: 14 },
-  2: { particles: 80_000, dprCap: 2, bloom: true, bushes: 1800, trees: 360, sheetSegments: [96, 140], domeRings: 18 },
-  // Skill convention: allow native DPR up to 3; the adaptive scaler in the
-  // render loop steps it down if frame time slips.
-  3: { particles: 130_000, dprCap: 3, bloom: true, bushes: 2600, trees: 480, sheetSegments: [128, 180], domeRings: 22 },
+  // DPR caps: 1.75 on desktop, 1.5 on phones (applied in detectQuality). The
+  // adaptive scaler in the render loop moves between 1 and the cap.
+  0: { particles: 8_000, dprCap: 1, bloom: false, bushes: 500, trees: 120, sheetSegments: [48, 60], domeRings: 10 },
+  1: { particles: 18_000, dprCap: 1.5, bloom: false, bushes: 1000, trees: 220, sheetSegments: [72, 100], domeRings: 14 },
+  2: { particles: 40_000, dprCap: 1.75, bloom: true, bushes: 1800, trees: 360, sheetSegments: [96, 140], domeRings: 18 },
+  3: { particles: 60_000, dprCap: 1.75, bloom: true, bushes: 2600, trees: 480, sheetSegments: [128, 180], domeRings: 22 },
 }
 
 export function webglAvailable(): boolean {
@@ -82,7 +82,7 @@ export function detectQuality(): Quality {
   // tighter thermal budget.
   if (mobile) {
     q.particles = Math.round(q.particles * 0.55)
-    q.dprCap = Math.min(q.dprCap, 2)
+    q.dprCap = Math.min(q.dprCap, 1.5)
   }
   const forced = new URLSearchParams(location.search).get('tier')
   if (forced && /^[0-3]$/.test(forced)) return { ...q, ...PRESETS[Number(forced) as Tier], tier: Number(forced) as Tier }

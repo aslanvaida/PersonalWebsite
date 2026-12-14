@@ -202,8 +202,15 @@ export function createTerraces(
   })
   group.add(treeMesh)
 
+  const bushTotal = bushes.length
+  const treeTotal = trees.length
   return {
     group,
+    /** Instances are placed in random order, so a prefix thins foliage evenly. */
+    setDensity(f: number) {
+      bushMesh.count = Math.floor(bushTotal * f)
+      treeMesh.count = Math.floor(treeTotal * Math.max(f, 0.6))
+    },
     update(night: number) {
       lampMat.emissiveIntensity = THREE.MathUtils.lerp(0.25, 3.2, night)
     },

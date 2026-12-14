@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLSL_COMMON, WORLD, type SharedUniforms } from './shared'
+import { createStreakTexture } from './textures'
 
 /** Radius of the falling water column at height y (thins as it accelerates, flares at impact). */
 export const SHEET_RADIUS_GLSL = /* glsl */ `
@@ -42,7 +43,7 @@ export function createWaterfall(u: SharedUniforms, segments: [number, number]) {
       world += pointerPush(world, 3.4, 2.6);
       vWorld = world;
       vNormalW = radial;
-      vAng = ang;
+      vAng = uv.x * 6.28318;
       gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
     }
   `
@@ -50,6 +51,7 @@ export function createWaterfall(u: SharedUniforms, segments: [number, number]) {
   const fragmentShader = /* glsl */ `
     ${GLSL_COMMON}
     uniform float uLayer;
+    uniform sampler2D uStreak;
     varying vec3 vWorld;
     varying vec3 vNormalW;
     varying float vAng;
@@ -65,10 +67,11 @@ export function createWaterfall(u: SharedUniforms, segments: [number, number]) {
       q = mix(q, (cid + 0.5) * cell, uGlitch * 0.85);
 
       float fall = uTime * (1.0 + uLayer * 0.25);
-      float n1 = snoise(vec3(cos(q.x) * 5.0, q.y * 0.075 + fall * 0.42, sin(q.x) * 5.0));
-      float n2 = snoise(vec3(cos(q.x) * 16.0, q.y * 0.22 + fall * 1.15, sin(q.x) * 16.0));
-      float n3 = snoise(vec3(cos(q.x) * 40.0, q.y * 0.5 + fall * 2.4, sin(q.x) * 40.0));
-      float streak = smoothstep(-0.15, 0.75, n1 * 0.55 + n2 * 0.45 + n3 * 0.3);
+      // Streaks: two fetches from a pre-baked strand texture scrolling down.
+      float u = q.x / 6.28318 + uLayer * 0.37;
+      vec4 s1 = texture2D(uStreak, vec2(u * 3.0, q.y * 0.018 + fall * 0.16));
+      vec4 s2 = texture2D(uStreak, vec2(u * 5.0 + 0.5, q.y * 0.034 + fall * 0.42));
+      float streak = smoothstep(0.22, 0.86, s1.b * 0.3 + s1.g * 0.3 + s2.r * 0.55);
 
       vec3 V = normalize(cameraPosition - vWorld);
       float facing = abs(dot(V, normalize(vNormalW)));
@@ -102,14 +105,17 @@ export function createWaterfall(u: SharedUniforms, segments: [number, number]) {
     }
   `
 
+  const streakTex = createStreakTexture()
+  // The camera never enters the column, so the outer layer only needs its
+  // front faces and the inner layer its far wall: half the fill of DoubleSide.
   const makeLayer = (layer: number) =>
     new THREE.ShaderMaterial({
-      uniforms: { ...u, uLayer: { value: layer } },
+      uniforms: { ...u, uLayer: { value: layer }, uStreak: { value: streakTex } },
       vertexShader,
       fragmentShader,
       transparent: true,
       depthWrite: false,
-      side: THREE.DoubleSide,
+      side: layer === 0 ? THREE.FrontSide : THREE.BackSide,
     })
 
   const outerMat = makeLayer(0)
@@ -171,6 +177,7 @@ export function createWaterfall(u: SharedUniforms, segments: [number, number]) {
       outerMat.dispose()
       innerMat.dispose()
       glowMat.dispose()
+      streakTex.dispose()
     },
   }
 }

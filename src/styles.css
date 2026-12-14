@@ -202,10 +202,8 @@ button {
   gap: 10px;
   padding: 6px 14px 6px 6px;
   border-radius: 999px;
-  background: var(--glass);
+  background: var(--glass-strong);
   border: 1px solid var(--glass-border);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   text-decoration: none;
   font-weight: 600;
   font-size: 14px;
@@ -229,10 +227,8 @@ button {
   gap: 8px;
   padding: 5px;
   border-radius: 999px;
-  background: var(--glass);
+  background: var(--glass-strong);
   border: 1px solid var(--glass-border);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 .icon-btn {
   display: inline-grid;
@@ -287,10 +283,8 @@ button {
   flex-direction: column;
   gap: 4px;
   border-radius: 999px;
-  background: rgba(4, 21, 27, 0.55);
+  background: var(--glass-strong);
   border: 1px solid var(--glass-border);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
 }
 .progress a {
   position: relative;
@@ -378,13 +372,38 @@ main {
   width: min(100%, 560px);
   padding: clamp(22px, 3vw, 36px);
   border-radius: var(--radius);
-  background: var(--glass);
   border: 1px solid var(--glass-border);
   box-shadow:
     inset 0 1px 0 var(--glass-hi),
     0 30px 80px -30px rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(16px) saturate(1.15);
-  -webkit-backdrop-filter: blur(16px) saturate(1.15);
+  isolation: isolate;
+}
+/* Frosted glass lives on a pseudo-element that never animates (the panel
+   itself is the animated wrapper). Only the panel in the active section
+   blurs, at 12px; every other panel, phones and low GPU tiers get a more
+   opaque tint instead. */
+.panel::after,
+.panel-lite::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--glass-strong);
+  transition: background 0.4s;
+}
+section.is-active .panel::after,
+section.is-active .panel-lite::after {
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+html.no-blur section.is-active .panel::after,
+html.no-blur section.is-active .panel-lite::after {
+  background: var(--glass-strong);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 .panel.wide {
   width: min(100%, 760px);
@@ -616,9 +635,7 @@ button.chip:hover {
   text-decoration: none;
   padding: 8px 14px 6px;
   border-radius: 999px;
-  background: rgba(4, 21, 27, 0.55);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: var(--glass-strong);
 }
 .scroll-cue .line {
   width: 1px;
@@ -785,13 +802,12 @@ button.chip:hover {
   width: 100%;
   padding: 22px;
   border-radius: var(--radius);
-  background: var(--glass);
+  /* Tilt cards animate, so they never carry a backdrop-filter. */
+  background: var(--glass-strong);
   border: 1px solid var(--glass-border);
   box-shadow:
     inset 0 1px 0 var(--glass-hi),
     0 24px 60px -30px rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(14px) saturate(1.1);
-  -webkit-backdrop-filter: blur(14px) saturate(1.1);
   transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--lift, 0px));
   transition:
     transform 0.35s var(--ease-out),
@@ -899,10 +915,9 @@ button.chip:hover {
   display: inline-block;
   padding: 18px 26px;
   border-radius: var(--radius);
-  background: var(--glass);
+  position: relative;
+  isolation: isolate;
   border: 1px solid var(--glass-border);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
 }
 .projects-head h2 {
   margin-bottom: 4px;
@@ -1064,8 +1079,8 @@ dialog.drawer {
   border-left: 1px solid var(--glass-border);
   background: var(--glass-strong);
   color: var(--ink);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   box-shadow: -40px 0 80px -20px rgba(0, 0, 0, 0.6);
   transform: translateX(100%);
   transition:
@@ -1083,7 +1098,6 @@ dialog.drawer[open] {
 }
 dialog.drawer::backdrop {
   background: rgba(1, 8, 11, 0.55);
-  backdrop-filter: blur(2px);
   opacity: 0;
   transition:
     opacity 0.45s,
@@ -1154,6 +1168,13 @@ dialog.drawer[open]::backdrop {
   }
 }
 @media (max-width: 860px) {
+  section.is-active .panel::after,
+  section.is-active .panel-lite::after,
+  dialog.drawer {
+    background: var(--glass-strong);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
   .beat {
     min-height: 120svh;
     padding: 14svh var(--gutter);

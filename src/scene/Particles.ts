@@ -10,21 +10,25 @@ import { SHEET_RADIUS_GLSL } from './Waterfall'
  * Types: 0 falling droplets/streaks, 1 impact spray, 2 mist, 3 click splash.
  */
 export function createParticles(u: SharedUniforms, count: number) {
-  const mix = [0.64, 0.27, 0.025, 0.065]
+  // Fewer, larger mist sprites; most of the budget goes to droplets.
+  const mix = [0.7, 0.24, 0.012, 0.048]
   const seeds = new Float32Array(count * 4)
   const types = new Float32Array(count)
   const positions = new Float32Array(count * 3) // unused; required by Points
   let k = 0
   for (let t = 0; t < 4; t++) {
     const n = t === 3 ? count - k : Math.round(count * mix[t])
-    for (let i = 0; i < n && k < count; i++, k++) {
-      types[k] = t
-      seeds[k * 4] = Math.random()
-      seeds[k * 4 + 1] = Math.random()
-      seeds[k * 4 + 2] = Math.random()
-      seeds[k * 4 + 3] = Math.random()
-    }
+    for (let i = 0; i < n && k < count; i++, k++) types[k] = t
   }
+  // Shuffle so any prefix keeps the same mix: the adaptive quality scaler
+  // lowers the particle count with setDrawRange.
+  for (let i = count - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    const tmp = types[i]
+    types[i] = types[j]
+    types[j] = tmp
+  }
+  for (let i = 0; i < count * 4; i++) seeds[i] = Math.random()
   const geo = new THREE.BufferGeometry()
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
   geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 4))
@@ -33,7 +37,7 @@ export function createParticles(u: SharedUniforms, count: number) {
 
   const mat = new THREE.ShaderMaterial({
     // More particles = more overdraw; keep total brightness roughly constant across tiers.
-    uniforms: { ...u, uAlphaScale: { value: THREE.MathUtils.clamp(Math.sqrt(45_000 / count), 0.5, 1.15) } },
+    uniforms: { ...u, uAlphaScale: { value: THREE.MathUtils.clamp(Math.sqrt(30_000 / count), 0.5, 1.15) } },
     transparent: true,
     depthWrite: false,
     vertexShader: /* glsl */ `
@@ -84,8 +88,8 @@ export function createParticles(u: SharedUniforms, count: number) {
           float r = 4.2 + 8.5 * aSeed.y + life * 2.5;
           float a2 = ang + uTime * 0.07 * (0.3 + aSeed.w);
           p = vec3(cos(a2) * r, 0.3 + life * (4.0 + 12.0 * aSeed.w * aSeed.w), sin(a2) * r);
-          size = 1.6 + 2.4 * aSeed.w;
-          alpha = 0.075 * sin(life * 3.14159);
+          size = 2.6 + 3.4 * aSeed.w;
+          alpha = 0.11 * sin(life * 3.14159);
           dayCol = vec3(0.96, 0.99, 1.0);
         } else {
           // Click / tap splash bursts.
@@ -107,7 +111,7 @@ export function createParticles(u: SharedUniforms, count: number) {
         vec4 mv = viewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
         float px = size * uViewportH * projectionMatrix[1][1] * 0.5 / max(-mv.z, 0.1);
-        float maxPx = mix(36.0, 140.0, isMist) * uPixelRatio;
+        float maxPx = mix(18.0, 110.0, isMist) * uPixelRatio;
         gl_PointSize = clamp(px * stretch, 0.0, maxPx);
         // Sub-pixel points fade instead of shimmering.
         alpha *= clamp(px * stretch, 0.0, 1.0);
@@ -138,6 +142,10 @@ export function createParticles(u: SharedUniforms, count: number) {
   points.renderOrder = 6
   return {
     object: points,
+    /** Draw only the first fraction of the particles (adaptive quality). */
+    setFraction(f: number) {
+      geo.setDrawRange(0, Math.max(1, Math.floor(count * f)))
+    },
     dispose() {
       geo.dispose()
       mat.dispose()

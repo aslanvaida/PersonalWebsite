@@ -2,8 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 /**
  * Maps page scroll to a continuous "beat": b = i when section i's centre is at
- * the viewport centre, linear in between. Calls onBeat on every scroll/resize
- * (no React re-render) and returns the active section index as state.
+ * the viewport centre, linear in between. Calls onBeat straight from the
+ * scroll event (no second requestAnimationFrame loop: the scene's own loop
+ * damps the value), and returns the active section index as state, which only
+ * changes when a different section becomes active.
  */
 export function useScrollBeat(ids: readonly string[], onBeat: (b: number) => void) {
   const [active, setActive] = useState(0)
@@ -14,7 +16,7 @@ export function useScrollBeat(ids: readonly string[], onBeat: (b: number) => voi
 
   useEffect(() => {
     let centres: number[] = []
-    let raf = 0
+    let last = -1
     const measure = () => {
       centres = ids.map((id) => {
         const el = document.getElementById(id)
@@ -24,7 +26,6 @@ export function useScrollBeat(ids: readonly string[], onBeat: (b: number) => voi
       })
     }
     const compute = () => {
-      raf = 0
       const v = window.scrollY + window.innerHeight / 2
       let b = 0
       if (v <= centres[0]) b = 0
@@ -40,11 +41,13 @@ export function useScrollBeat(ids: readonly string[], onBeat: (b: number) => voi
       // At the very bottom of the page, always land on the last beat.
       if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) b = centres.length - 1
       cb.current(b)
-      setActive(Math.round(b))
+      const a = Math.round(b)
+      if (a !== last) {
+        last = a
+        setActive(a)
+      }
     }
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(compute)
-    }
+    const onScroll = compute
     const onResize = () => {
       measure()
       onScroll()
@@ -59,7 +62,6 @@ export function useScrollBeat(ids: readonly string[], onBeat: (b: number) => voi
       ro.disconnect()
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onResize)
-      if (raf) cancelAnimationFrame(raf)
     }
   }, [ids])
 

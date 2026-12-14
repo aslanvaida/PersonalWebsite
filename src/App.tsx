@@ -58,18 +58,31 @@ export default function App() {
     scene.current?.setNightTarget(o === null ? autoNight(b) : o ? 1 : 0)
   }, [])
 
+  const autoIsNightRef = useRef(false)
   const onBeat = useCallback(
     (b: number) => {
       beatRef.current = b
       scene.current?.setBeat(b)
       applyNight(b)
-      setAutoIsNight(autoNight(b) > 0.5)
+      // Only touch React state when the day/night side actually flips.
+      const n = autoNight(b) > 0.5
+      if (n !== autoIsNightRef.current) {
+        autoIsNightRef.current = n
+        setAutoIsNight(n)
+      }
     },
     [applyNight],
   )
   const active = useScrollBeat(ids, onBeat)
 
   useEffect(() => applyNight(beatRef.current), [nightOverride, applyNight])
+
+  // Only the active section's panel gets the frosted-glass blur (see styles.css).
+  useEffect(() => {
+    const el = document.getElementById(ids[active])
+    el?.classList.add('is-active')
+    return () => el?.classList.remove('is-active')
+  }, [active])
 
   // Ambient sound: off by default, built on the first click of the toggle.
   const audio = useRef<AmbientSound | null>(null)

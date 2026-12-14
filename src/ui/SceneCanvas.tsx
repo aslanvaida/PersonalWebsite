@@ -27,13 +27,16 @@ export default function SceneCanvas({ reducedMotion, onScene, onFail }: Props) {
       .then(() => import('../scene/VortexScene'))
       .then(({ VortexScene }) => {
         if (cancelled) return
+        const quality = detectQuality()
+        // Low tiers and phones drop backdrop blur for an opaque tint.
+        document.documentElement.classList.toggle('no-blur', quality.tier <= 1 || quality.mobile)
         const scene = new VortexScene(canvas, {
-          quality: detectQuality(),
+          quality,
           reducedMotion,
           onReady: () => setReady(true),
         })
         sceneRef.current = scene
-        if (import.meta.env.DEV) (window as unknown as { __scene?: VortexScene }).__scene = scene
+        if (import.meta.env.DEV || location.search.includes('perf')) (window as unknown as { __scene?: VortexScene }).__scene = scene
         onScene?.(scene)
       })
       .catch((err) => {
