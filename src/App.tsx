@@ -237,7 +237,7 @@ export default function App() {
         <p>
           © {YEAR} {profile.name}. Built with React and Three.js.
         </p>
-        <p>The background is a procedural scene inspired by an indoor rain vortex: no photos, no downloaded models.</p>
+        <p>The background is a procedural recreation of the Rain Vortex at Jewel Changi Airport, Singapore. No photos, no downloaded models.</p>
       </footer>
       <Drawer entry={drawer} onClose={closeEntry} />
     </MotionConfig>

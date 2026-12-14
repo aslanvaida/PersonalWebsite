@@ -1,6 +1,7 @@
 import { motion, useReducedMotionConfig } from 'framer-motion'
+import { useEffect, useState } from 'react'
 import { profile } from '../../content/portfolio'
-import { ArrowDownIcon, ArrowIcon } from '../Icons'
+import { ArrowDownIcon, ArrowIcon, PinIcon } from '../Icons'
 import SplitFlap from '../SplitFlap'
 
 /**
@@ -11,10 +12,25 @@ export default function Hero({ go }: { go: (id: string) => void }) {
   const reduced = useReducedMotionConfig()
   const words = profile.name.split(' ')
   let n = 0
+  // Location caption: fades in after the board settles, out once the visitor scrolls on.
+  const [settled, setSettled] = useState(false)
+  const [away, setAway] = useState(false)
+  useEffect(() => {
+    const on = () => setAway(window.scrollY > window.innerHeight * 0.3)
+    on()
+    window.addEventListener('scroll', on, { passive: true })
+    return () => window.removeEventListener('scroll', on)
+  }, [])
   return (
     <section id="hero" className="hero" aria-labelledby="hero-title">
       <div className="hero-inner">
-        <SplitFlap label={profile.board.label} rows={profile.board.rows} compact={profile.board.compact} reduced={!!reduced} />
+        <SplitFlap
+          label={profile.board.label}
+          rows={profile.board.rows}
+          compact={profile.board.compact}
+          reduced={!!reduced}
+          onSettled={() => setSettled(true)}
+        />
         <h1 id="hero-title" aria-label={profile.name}>
           {words.map((w, wi) => (
             <span className="word" key={wi} aria-hidden="true">
@@ -71,6 +87,19 @@ export default function Hero({ go }: { go: (id: string) => void }) {
           {profile.invite}
           <ArrowDownIcon size={18} className="arrow" aria-hidden="true" />
         </motion.a>
+      </div>
+      <div className={`location${away ? ' away' : ''}`}>
+        <motion.p
+          initial={{ opacity: 0 }}
+          animate={{ opacity: settled ? 1 : 0 }}
+          transition={{ delay: settled && !reduced ? 1.5 : 0, duration: reduced ? 0.3 : 1.2 }}
+        >
+          <PinIcon size={13} />
+          <span className="loc-text">
+            <span>{profile.sceneCredit.place}</span>
+            <span>{profile.sceneCredit.coords}</span>
+          </span>
+        </motion.p>
       </div>
     </section>
   )

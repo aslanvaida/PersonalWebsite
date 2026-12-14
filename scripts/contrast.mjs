@@ -89,6 +89,13 @@ for (const mode of ['day', 'night']) {
   check(mode, 'hero name on scrim, darkest hero backdrop', t.ink, heroBg)
   check(mode, 'hero invitation (accent italic) on scrim, darkest hero backdrop', t.accentInk, heroBg)
   check(mode, 'hero role on pill over scrim', t.accentInk, over(t.glassStrong, heroBg))
+  // Location caption: secondary ink on its own glass chip over the raw scene
+  // (no hero scrim down there); 75% opacity at night (70% dips under AA over the brightest show), full strength by day.
+  for (const [scene, under] of [['dark scene', b.dark], ['bright scene', b.bright]]) {
+    const chip = over(t.glassStrong, under)
+    const a = mode === 'night' ? 0.75 : 1
+    check(mode, `location caption on chip, ${scene}`, over([...hex(t.ink2), a], chip), chip)
+  }
 }
 
 console.log(rows.join('\n'))

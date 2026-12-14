@@ -12,6 +12,8 @@ type Props = {
   reduced: boolean
   /** Delay before the board starts flipping, ms. */
   delay?: number
+  /** Called once every tile has settled (straight away with reduced motion). */
+  onSettled?: () => void
 }
 
 /**
@@ -19,7 +21,11 @@ type Props = {
  * accessible name); the flipping is decoration driven by one rAF loop that
  * writes straight into the tile nodes (no React state per frame).
  */
-export default function SplitFlap({ label, rows, compact, reduced, delay = 300 }: Props) {
+export default function SplitFlap({ label, rows, compact, reduced, delay = 300, onSettled }: Props) {
+  const settledCb = useRef(onSettled)
+  useLayoutEffect(() => {
+    settledCb.current = onSettled
+  }, [onSettled])
   const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 640px)').matches)
   const lines = narrow ? compact : rows
   const tiles = useRef<HTMLSpanElement[]>([])
@@ -36,6 +42,7 @@ export default function SplitFlap({ label, rows, compact, reduced, delay = 300 }
     const finals = lines.join('').split('')
     if (reduced) {
       els.forEach((el, i) => (el.textContent = finals[i]))
+      settledCb.current?.()
       return
     }
     // Settle order runs along row 1, then row 2, as one cascade.
@@ -66,6 +73,7 @@ export default function SplitFlap({ label, rows, compact, reduced, delay = 300 }
         }
       }
       if (busy || t < delay) raf = requestAnimationFrame(tick)
+      else settledCb.current?.()
     }
     els.forEach((el) => (el.textContent = ''))
     raf = requestAnimationFrame(tick)

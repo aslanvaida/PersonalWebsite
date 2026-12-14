@@ -99,3 +99,9 @@ export const SlidersIcon = ({ size, ...p }: P) => (
     <circle cx="18" cy="15" r="1.8" fill="currentColor" />
   </svg>
 )
+export const PinIcon = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M12 21s-6.5-6.2-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.8 12 21 12 21Z" />
+    <circle cx="12" cy="9.8" r="2.3" />
+  </svg>
+)

@@ -62,6 +62,8 @@ export const profile = {
   role: 'Aspiring Full-Stack & ML Engineer',
   /** Hero invitation; it doubles as the scroll cue. */
   invite: 'Have a scroll through my portfolio!',
+  /** Hero photo-style caption: where the background scene is set. Plain text, no branding. */
+  sceneCredit: { place: 'Rain Vortex · Jewel Changi Airport, Singapore', coords: '1.3602° N, 103.9897° E' },
   /** Split-flap board in the hero. */
   board: {
     label: 'Computer Science Undergraduate at NTU Singapore',
