@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 /**
  * Maps page scroll to a continuous "beat": b = i when section i's centre is at
@@ -8,7 +8,9 @@ import { useEffect, useRef, useState } from 'react'
 export function useScrollBeat(ids: readonly string[], onBeat: (b: number) => void) {
   const [active, setActive] = useState(0)
   const cb = useRef(onBeat)
-  cb.current = onBeat
+  useLayoutEffect(() => {
+    cb.current = onBeat
+  }, [onBeat])
 
   useEffect(() => {
     let centres: number[] = []

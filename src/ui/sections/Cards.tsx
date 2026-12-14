@@ -1,7 +1,8 @@
 import { motion, useReducedMotionConfig } from 'framer-motion'
 import type { Entry } from '../../content/portfolio'
 import { ArrowIcon, ExternalIcon } from '../Icons'
-import { CountUp, useTilt } from '../motion'
+import { useTilt } from '../../lib/useTilt'
+import { CountUp } from '../motion'
 
 /** Glass card that opens the detail drawer. The title button covers the card; links stay clickable. */
 export function EntryCard({

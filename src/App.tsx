@@ -1,5 +1,5 @@
 import { MotionConfig } from 'framer-motion'
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { profile, sections, type Entry } from './content/portfolio'
 import { AmbientSound } from './lib/ambientSound'
 import { usePrefersReducedMotion } from './lib/usePrefersReducedMotion'
@@ -21,6 +21,7 @@ import Research from './ui/sections/Research'
 const SceneCanvas = lazy(() => import('./ui/SceneCanvas'))
 
 const ids = sections.map((s) => s.id)
+const YEAR = new Date().getFullYear()
 /** The light-show fades in on the way to Contact (beat 7). */
 const autoNight = (b: number) => Math.min(1, Math.max(0, (b - 6.35) / 0.6))
 
@@ -48,7 +49,9 @@ export default function App() {
 
   const night = nightOverride ?? autoIsNight
   const nightOverrideRef = useRef(nightOverride)
-  nightOverrideRef.current = nightOverride
+  useLayoutEffect(() => {
+    nightOverrideRef.current = nightOverride
+  }, [nightOverride])
 
   const applyNight = useCallback((b: number) => {
     const o = nightOverrideRef.current
@@ -170,7 +173,7 @@ export default function App() {
       <div className="outro" aria-hidden="true" />
       <footer className="site-footer">
         <p>
-          © {new Date().getFullYear()} {profile.name}. Built with React and Three.js.
+          © {YEAR} {profile.name}. Built with React and Three.js.
         </p>
         <p>The background is a procedural scene inspired by an indoor rain vortex: no photos, no downloaded models.</p>
       </footer>
