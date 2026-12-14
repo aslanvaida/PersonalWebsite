@@ -18,7 +18,13 @@ export default function SceneCanvas({ reducedMotion, onScene, onFail }: Props) {
     let cancelled = false
     const canvas = canvasRef.current
     if (!canvas) return
-    import('../scene/VortexScene')
+    // Start once the page is idle so the first paint and input stay snappy.
+    const idle = (cb: () => void) => {
+      if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(cb, { timeout: 1200 })
+      else setTimeout(cb, 300)
+    }
+    new Promise<void>((res) => idle(res))
+      .then(() => import('../scene/VortexScene'))
       .then(({ VortexScene }) => {
         if (cancelled) return
         const scene = new VortexScene(canvas, {

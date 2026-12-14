@@ -1,5 +1,5 @@
-import { useReducedMotion } from 'framer-motion'
-import { useEffect, useState } from 'react'
+import { useInView, useReducedMotionConfig } from 'framer-motion'
+import { useEffect, useRef, useState } from 'react'
 import { publication } from '../../content/portfolio'
 import { Item, Reveal } from '../motion'
 
@@ -18,16 +18,18 @@ const rand = (s: number) => {
 
 /** Clean vs adversarially perturbed tokens: same image, a few codes flip. */
 function TokenFigure() {
-  const reduced = useReducedMotion()
+  const reduced = useReducedMotionConfig()
   const [seed, setSeed] = useState(1)
+  const ref = useRef<HTMLElement>(null)
+  const inView = useInView(ref)
   useEffect(() => {
-    if (reduced) return
+    if (reduced || !inView) return
     const id = window.setInterval(() => setSeed((s) => s + 1), 1400)
     return () => window.clearInterval(id)
-  }, [reduced])
+  }, [reduced, inView])
   const flipped = clean.map((c, i) => (rand(i * 13.7 + seed * 0.37) > 0.8 ? (c + 2 + Math.floor(rand(i + seed) * 3)) % CODEBOOK.length : -1))
   return (
-    <figure style={{ margin: 0 }}>
+    <figure ref={ref} style={{ margin: 0 }}>
       <div className="tokens" aria-hidden="true">
         <div>
           <div className="token-grid">

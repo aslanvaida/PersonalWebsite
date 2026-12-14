@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from 'framer-motion'
+import { motion, useReducedMotionConfig } from 'framer-motion'
 import type { Entry } from '../../content/portfolio'
 import { ArrowIcon, ExternalIcon } from '../Icons'
 import { CountUp, useTilt } from '../motion'
@@ -16,7 +16,7 @@ export function EntryCard({
   index?: number
 }) {
   const tilt = useTilt(5)
-  const reduced = useReducedMotion()
+  const reduced = useReducedMotionConfig()
   return (
     <motion.article
       className={`card interactive ${variant === 'project' ? 'tile' : ''}`}

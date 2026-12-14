@@ -127,7 +127,12 @@ export class VortexScene {
     this.resize()
     window.addEventListener('resize', this.resize)
     document.addEventListener('visibilitychange', this.onVisibility)
-    this.start()
+    // Compile shaders off the main thread where supported (KHR_parallel_shader_compile).
+    this.rig.update(0, 0, this.reducedMotion)
+    this.renderer
+      .compileAsync(this.scene, this.camera)
+      .catch(() => undefined)
+      .then(() => this.start())
   }
 
   // ---------- public API ----------

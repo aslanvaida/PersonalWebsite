@@ -4,7 +4,7 @@ import { profile, sections, type Entry } from './content/portfolio'
 import { AmbientSound } from './lib/ambientSound'
 import { usePrefersReducedMotion } from './lib/usePrefersReducedMotion'
 import { useScrollBeat } from './lib/useScrollBeat'
-import { webglAvailable } from './scene/quality'
+import { isSoftwareRenderer, webglAvailable } from './scene/quality'
 import type { VortexScene } from './scene/VortexScene'
 import Drawer from './ui/Drawer'
 import Header from './ui/Header'
@@ -29,7 +29,14 @@ const INTERACTIVE = 'a, button, input, summary, details, dialog, .panel, .card, 
 
 export default function App() {
   const reducedMotion = usePrefersReducedMotion()
-  const [webgl] = useState(() => typeof window !== 'undefined' && webglAvailable())
+  const [webgl] = useState(() => {
+    if (typeof window === 'undefined') return false
+    const param = new URLSearchParams(location.search)
+    if (param.get('webgl') === '0') return false
+    if (!webglAvailable()) return false
+    // ?tier=N forces the scene on (testing); otherwise skip software GPUs.
+    return param.has('tier') || !isSoftwareRenderer()
+  })
   const [sceneFailed, setSceneFailed] = useState(false)
   const scene = useRef<VortexScene | null>(null)
   const beatRef = useRef(0)
@@ -130,7 +137,7 @@ export default function App() {
   const show3d = webgl && !sceneFailed
 
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={reducedMotion ? 'always' : 'never'}>
       <a className="skip-link" href="#content">
         Skip to content
       </a>

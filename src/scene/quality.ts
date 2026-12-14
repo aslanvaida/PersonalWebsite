@@ -36,6 +36,15 @@ export function webglAvailable(): boolean {
   }
 }
 
+/**
+ * Software rasterisers (SwiftShader, llvmpipe…) can't run the scene at a usable
+ * frame rate and would block the main thread; those devices get the static
+ * fallback instead.
+ */
+export function isSoftwareRenderer(): boolean {
+  return /swiftshader|llvmpipe|softpipe|software|microsoft basic/i.test(gpuRenderer())
+}
+
 function gpuRenderer(): string {
   try {
     const c = document.createElement('canvas')

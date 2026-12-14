@@ -33,6 +33,7 @@
 }
 
 html {
+  overflow-x: clip;
   -webkit-text-size-adjust: 100%;
   scroll-padding-top: 72px;
 }
@@ -101,6 +102,28 @@ button {
 }
 .skip-link:focus-visible {
   transform: none;
+}
+
+/* No-JS version (generated from the content file at build time). */
+.noscript {
+  position: relative;
+  z-index: 5;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 48px var(--gutter);
+}
+.noscript h1 {
+  font-size: clamp(40px, 7vw, 72px);
+  margin-bottom: 8px;
+}
+.noscript h2 {
+  margin-top: 40px;
+}
+.noscript h3 {
+  margin-top: 20px;
+}
+.noscript a {
+  color: var(--amber-2);
 }
 
 /* ---------- Background layers ---------- */
@@ -468,7 +491,7 @@ ul.bullets li::before {
   font-size: 13px;
   color: var(--ink-2);
   text-decoration: none;
-  white-space: nowrap;
+  max-width: 100%;
 }
 a.chip,
 button.chip {
@@ -589,9 +612,13 @@ button.chip:hover {
   font-size: 11px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--ink-2);
+  color: var(--ink);
   text-decoration: none;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
+  padding: 8px 14px 6px;
+  border-radius: 999px;
+  background: rgba(4, 21, 27, 0.55);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 .scroll-cue .line {
   width: 1px;

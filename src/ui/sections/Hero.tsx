@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from 'framer-motion'
+import { motion, useReducedMotionConfig } from 'framer-motion'
 import { profile } from '../../content/portfolio'
 import { ArrowIcon } from '../Icons'
 
@@ -7,7 +7,7 @@ import { ArrowIcon } from '../Icons'
  * It stays real text (one h1, read as a whole by screen readers).
  */
 export default function Hero({ go }: { go: (id: string) => void }) {
-  const reduced = useReducedMotion()
+  const reduced = useReducedMotionConfig()
   const words = profile.name.split(' ')
   let n = 0
   return (

@@ -53,7 +53,7 @@ export default function Header({ night, onToggleNight, sound, onToggleSound, sho
             </button>
           </>
         )}
-        <a className="pill-link" href={asset(profile.resume)} download>
+        <a className="pill-link" href={asset(profile.resume)} download aria-label="Download résumé (PDF)">
           <DownloadIcon size={16} /> <span className="long">Résumé</span>
         </a>
       </div>

@@ -1,4 +1,4 @@
-import { motion, useInView, useReducedMotion, type Variants } from 'framer-motion'
+import { motion, useInView, useReducedMotionConfig, type Variants } from 'framer-motion'
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 
 const ease = [0.22, 1, 0.36, 1] as const
@@ -15,7 +15,7 @@ export function Reveal({
   delay?: number
   as?: 'div' | 'article' | 'header'
 }) {
-  const reduced = useReducedMotion()
+  const reduced = useReducedMotionConfig()
   const variants: Variants = reduced
     ? { hidden: { opacity: 0 }, show: { opacity: 1, transition: { duration: 0.4, delay } } }
     : {
@@ -38,7 +38,7 @@ export function Reveal({
 
 /** A child line that staggers in under its parent Reveal. */
 export function Item({ children, className, as = 'div' }: { children: ReactNode; className?: string; as?: 'div' | 'p' | 'li' | 'h2' | 'h3' | 'ul' }) {
-  const reduced = useReducedMotion()
+  const reduced = useReducedMotionConfig()
   const variants: Variants = reduced
     ? { hidden: { opacity: 0 }, show: { opacity: 1 } }
     : { hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0, transition: { duration: 0.7, ease } } }
@@ -54,7 +54,7 @@ export function Item({ children, className, as = 'div' }: { children: ReactNode;
 export function CountUp({ value, decimals = 0, prefix = '', suffix = '' }: { value: number; decimals?: number; prefix?: string; suffix?: string }) {
   const ref = useRef<HTMLSpanElement>(null)
   const inView = useInView(ref, { once: true, amount: 0.6 })
-  const reduced = useReducedMotion()
+  const reduced = useReducedMotionConfig()
   const [shown, setShown] = useState(value)
   useEffect(() => {
     if (!inView || reduced) return
@@ -88,7 +88,7 @@ export function CountUp({ value, decimals = 0, prefix = '', suffix = '' }: { val
 
 /** Small parallax tilt that follows the pointer over a card. */
 export function useTilt(max = 5) {
-  const reduced = useReducedMotion()
+  const reduced = useReducedMotionConfig()
   const onPointerMove = (e: PointerEvent<HTMLElement>) => {
     if (reduced || e.pointerType !== 'mouse') return
     const el = e.currentTarget
