@@ -1264,3 +1264,14 @@ dialog.drawer[open]::backdrop {
     transition: none;
   }
 }
+
+/* ?clean: scene only, for reference captures */
+html.clean main,
+html.clean .site-header,
+html.clean .progress,
+html.clean .scrim,
+html.clean .outro,
+html.clean .site-footer,
+html.clean .skip-link {
+  visibility: hidden;
+}

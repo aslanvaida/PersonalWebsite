@@ -11,7 +11,7 @@ import { SHEET_RADIUS_GLSL } from './Waterfall'
  */
 export function createParticles(u: SharedUniforms, count: number) {
   // Fewer, larger mist sprites; most of the budget goes to droplets.
-  const mix = [0.7, 0.24, 0.012, 0.048]
+  const mix = [0.7, 0.225, 0.025, 0.05]
   const seeds = new Float32Array(count * 4)
   const types = new Float32Array(count)
   const positions = new Float32Array(count * 3) // unused; required by Points
@@ -65,7 +65,8 @@ export function createParticles(u: SharedUniforms, count: number) {
           // Droplets and streaks riding the falling sheet.
           float f = fract(aSeed.z + uTime * (0.15 + 0.07 * aSeed.w));
           float y = H - H * pow(f, 1.4);
-          float r = sheetR(y) + (aSeed.y - 0.5) * (0.35 + 1.4 * f * f);
+          // Droplets peel off the sides as they fall.
+          float r = sheetR(y) + (aSeed.y - 0.35) * (0.3 + 2.2 * f * f);
           ang += (aSeed.w - 0.5) * 0.15 * f;
           p = vec3(cos(ang) * r, y, sin(ang) * r);
           size = 0.07 + 0.07 * aSeed.y;
@@ -78,19 +79,22 @@ export function createParticles(u: SharedUniforms, count: number) {
           float sp = 1.5 + 5.5 * aSeed.y * aSeed.y;
           float up = 1.5 + 6.0 * aSeed.w;
           vec3 dir = vec3(cos(ang), 0.0, sin(ang));
-          p = dir * (4.3 + sp * tt) + vec3(0.0, 0.2 + up * tt - 0.5 * G * tt * tt, 0.0);
+          p = dir * (4.6 + sp * tt) + vec3(0.0, 0.2 + up * tt - 0.5 * G * tt * tt, 0.0);
           size = 0.06 + 0.09 * aSeed.y;
           stretch = 1.4;
           alpha = 0.55 * (1.0 - life) * step(0.0, p.y);
         } else if (aType < 2.5) {
-          // Slow mist ring rising off the basin.
-          float life = fract(aSeed.z + uTime * 0.03 * (0.5 + aSeed.w));
-          float r = 4.2 + 8.5 * aSeed.y + life * 2.5;
-          float a2 = ang + uTime * 0.07 * (0.3 + aSeed.w);
-          p = vec3(cos(a2) * r, 0.3 + life * (4.0 + 12.0 * aSeed.w * aSeed.w), sin(a2) * r);
-          size = 2.6 + 3.4 * aSeed.w;
-          alpha = 0.11 * sin(life * 3.14159);
-          dayCol = vec3(0.96, 0.99, 1.0);
+          // Billowing mist cloud that hides the impact: wider than the
+          // column, densest low down, drifting sideways over the basin.
+          float life = fract(aSeed.z + uTime * 0.045 * (0.5 + aSeed.w));
+          float spread = aSeed.y * aSeed.y;
+          float r = 3.5 + 8.0 * spread + life * 3.0;
+          float a2 = ang + uTime * 0.05 * (0.3 + aSeed.w);
+          float rise = life * (3.0 + 9.0 * aSeed.w * aSeed.w);
+          p = vec3(cos(a2) * r + life * 2.5, 0.4 + rise, sin(a2) * r);
+          size = 3.2 + 4.2 * aSeed.w + life * 2.0;
+          alpha = 0.06 * sin(life * 3.14159) * (1.0 - 0.6 * spread);
+          dayCol = vec3(1.0);
         } else {
           // Click / tap splash bursts.
           int slot = int(mod(floor(aSeed.z * 997.0), ${MAX_SPLASH.toFixed(1)}));
@@ -111,14 +115,14 @@ export function createParticles(u: SharedUniforms, count: number) {
         vec4 mv = viewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
         float px = size * uViewportH * projectionMatrix[1][1] * 0.5 / max(-mv.z, 0.1);
-        float maxPx = mix(18.0, 110.0, isMist) * uPixelRatio;
+        float maxPx = mix(16.0, 110.0, isMist) * uPixelRatio;
         gl_PointSize = clamp(px * stretch, 0.0, maxPx);
         // Sub-pixel points fade instead of shimmering.
         alpha *= clamp(px * stretch, 0.0, 1.0);
         vStretch = stretch;
         vAlpha = alpha * mix(uAlphaScale, 1.0, step(2.5, aType));
         vec3 night = showColor(p.y + aSeed.x * 6.0) * mix(0.95, 0.6, isMist);
-        vColor = mix(dayCol, night, uNight);
+        vColor = mix(dayCol * 0.98, night, uNight);
       }
     `,
     fragmentShader: /* glsl */ `

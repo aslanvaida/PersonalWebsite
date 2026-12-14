@@ -3,8 +3,11 @@ import { GLSL_COMMON, type SharedUniforms } from './shared'
 
 /** Day / night palette used by the sky, fog and lights. */
 export const PALETTE = {
-  dayHorizon: new THREE.Color('#d7e9e6'),
-  dayZenith: new THREE.Color('#8fc6d3'),
+  /** Interior haze: pale blue-green air. */
+  dayHaze: new THREE.Color('#cfe3da'),
+  dayHorizon: new THREE.Color('#e4f1f2'),
+  dayZenith: new THREE.Color('#f4fafc'),
+  nightHaze: new THREE.Color('#06202b'),
   nightHorizon: new THREE.Color('#06202b'),
   nightZenith: new THREE.Color('#020810'),
 }
@@ -18,9 +21,10 @@ export function createEnvironment(renderer: THREE.WebGLRenderer) {
   const w = 256
   const h = 128
   const data = new Uint8Array(w * h * 4)
-  const top = new THREE.Color('#e8f6f8')
-  const mid = new THREE.Color('#a8cfc9')
-  const ground = new THREE.Color('#2f4a36')
+  // High-key overcast through glass above, green bounce from the forest below.
+  const top = new THREE.Color('#ffffff')
+  const mid = new THREE.Color('#d4e8e6')
+  const ground = new THREE.Color('#4d7a45')
   const c = new THREE.Color()
   for (let y = 0; y < h; y++) {
     const v = 1 - y / (h - 1) // 1 = up
@@ -84,7 +88,7 @@ export function createSky(u: SharedUniforms) {
         vec3 night = mix(uNightH, uNightZ, t);
         // Sky glow pouring in through the oculus.
         float glow = pow(max(up, 0.0), 22.0);
-        day += vec3(1.0, 0.98, 0.92) * glow * 0.9;
+        day += vec3(1.0, 0.99, 0.95) * glow * 1.6;
         night += mix(vec3(0.25, 0.32, 0.75), showColor(30.0), 0.35) * glow * 0.9;
         // Faint stars at night.
         vec2 sp = floor(vDir.xz / max(vDir.y, 0.05) * 90.0);
@@ -99,6 +103,9 @@ export function createSky(u: SharedUniforms) {
   })
   const mesh = new THREE.Mesh(geo, mat)
   mesh.frustumCulled = false
-  mesh.renderOrder = -10
+  // Drawn after the opaque scene at the far plane, so the depth test skips
+  // every pixel the roof and forest already cover (the sky only shows
+  // through the oculus).
+  mesh.renderOrder = 1
   return mesh
 }

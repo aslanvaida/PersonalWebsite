@@ -10,21 +10,26 @@ export type Quality = {
   mobile: boolean
   particles: number
   dprCap: number
-  /** Additive night glow halo. */
+  /** Post chain (HDR target, MSAA, grade, vignette, grain) with half-res bloom. */
+  post: boolean
+  /** Bloom (or, without post, the additive night glow halo). */
   bloom: boolean
-  bushes: number
-  trees: number
+  /** Forest density multiplier (1 = full). */
+  forest: number
   sheetSegments: [radial: number, height: number]
-  domeRings: number
+  roof: { segments: number; rings: number }
 }
+
+/** Plant counts at forest = 1. */
+export const FOREST_BASE = { broadleaf: 1100, shrubs: 3200, conifers: 170, palms: 130, ferns: 260, vines: 700 }
 
 const PRESETS: Record<Tier, Omit<Quality, 'tier' | 'mobile'>> = {
   // DPR caps: 1.75 on desktop, 1.5 on phones (applied in detectQuality). The
   // adaptive scaler in the render loop moves between 1 and the cap.
-  0: { particles: 8_000, dprCap: 1, bloom: false, bushes: 500, trees: 120, sheetSegments: [48, 60], domeRings: 10 },
-  1: { particles: 18_000, dprCap: 1.5, bloom: false, bushes: 1000, trees: 220, sheetSegments: [72, 100], domeRings: 14 },
-  2: { particles: 40_000, dprCap: 1.75, bloom: true, bushes: 1800, trees: 360, sheetSegments: [96, 140], domeRings: 18 },
-  3: { particles: 60_000, dprCap: 1.75, bloom: true, bushes: 2600, trees: 480, sheetSegments: [128, 180], domeRings: 22 },
+  0: { particles: 8_000, dprCap: 1, post: false, bloom: false, forest: 0.3, sheetSegments: [48, 60], roof: { segments: 160, rings: 70 } },
+  1: { particles: 18_000, dprCap: 1.5, post: false, bloom: false, forest: 0.5, sheetSegments: [72, 100], roof: { segments: 200, rings: 90 } },
+  2: { particles: 40_000, dprCap: 1.75, post: true, bloom: true, forest: 0.75, sheetSegments: [96, 140], roof: { segments: 256, rings: 110 } },
+  3: { particles: 60_000, dprCap: 1.75, post: true, bloom: true, forest: 1, sheetSegments: [128, 180], roof: { segments: 320, rings: 130 } },
 }
 
 export function webglAvailable(): boolean {
@@ -82,6 +87,7 @@ export function detectQuality(): Quality {
   // tighter thermal budget.
   if (mobile) {
     q.particles = Math.round(q.particles * 0.55)
+    q.forest *= 0.7
     q.dprCap = Math.min(q.dprCap, 1.5)
   }
   const forced = new URLSearchParams(location.search).get('tier')

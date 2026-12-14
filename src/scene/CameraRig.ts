@@ -18,13 +18,16 @@ type Key = {
   lookR: number
   lookY: number
   fov: number
+  /** Optional sideways shift of the look target (positive = to the camera's right). */
+  lookT?: number
 }
 
 const KEYS: Key[] = [
-  // 0 Hero: at the basin, looking straight up the falls to the oculus.
-  { ang: 90, r: 10.5, y: 2.2, lookR: 0, lookY: 32, fov: 60 },
-  // 1 About: pull back to reveal the whole vortex and the terraces.
-  { ang: 62, r: 60, y: 30, lookR: 0, lookY: 13, fov: 50 },
+  // 0 Hero: the reference view. Elevated, a few storeys above the upper
+  // terraces and set back, looking level across at the falls.
+  { ang: 90, r: 83, y: 24, lookR: 0, lookY: 28.4, fov: 50, lookT: -9 },
+  // 1 About: the same composition, drifted round and slightly higher.
+  { ang: 72, r: 86, y: 27, lookR: 0, lookY: 28, fov: 52, lookT: -6 },
   // 2 Research: close in, inside the mist.
   { ang: 22, r: 15, y: 6.5, lookR: 0, lookY: 10, fov: 52 },
   // 3 Experience: the first terraces.
@@ -86,8 +89,10 @@ export class CameraRig {
     const lookR = lerp(a.lookR, c.lookR, t)
     const lookY = lerp(a.lookY, c.lookY, t)
     const fov = lerp(a.fov, c.fov, t)
+    const lookT = lerp(a.lookT ?? 0, c.lookT ?? 0, t)
     this.pos.set(Math.cos(ang) * r, y, Math.sin(ang) * r)
-    this.look.set(Math.cos(ang) * lookR, lookY, Math.sin(ang) * lookR)
+    // Tangent pointing to the camera's right when it faces the axis.
+    this.look.set(Math.cos(ang) * lookR + Math.sin(ang) * lookT, lookY, Math.sin(ang) * lookR - Math.cos(ang) * lookT)
     return { pos: this.pos, look: this.look, fov }
   }
 

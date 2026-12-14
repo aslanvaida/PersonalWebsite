@@ -1,13 +1,16 @@
 import * as THREE from 'three'
 import { createBasin } from './Basin'
 import { CameraRig, flightPath } from './CameraRig'
+import { createArchitecture } from './Architecture'
+import { createForest } from './Forest'
 import { createLightShow } from './LightShow'
-import { createOculus } from './Oculus'
+import { Post } from './Post'
+import { FOREST_BASE } from './quality'
+import { createRoof } from './Roof'
 import { createParticles } from './Particles'
 import type { Quality } from './quality'
 import { createSharedUniforms, MAX_SPLASH, WORLD } from './shared'
 import { createEnvironment, createSky } from './Sky'
-import { createTerraces } from './Terraces'
 import { createWaterfall } from './Waterfall'
 import { PerfOverlay } from './PerfOverlay'
 
@@ -63,10 +66,11 @@ export class VortexScene {
   private lastAdjust = 0
 
   private parts: { dispose(): void }[] = []
-  private oculus: ReturnType<typeof createOculus>
-  private terraces: ReturnType<typeof createTerraces>
+  private roof: ReturnType<typeof createRoof>
+  private forest: ReturnType<typeof createForest>
+  private arch: ReturnType<typeof createArchitecture>
+  private post: Post | null = null
   private particles: ReturnType<typeof createParticles>
-  private falls: ReturnType<typeof createWaterfall>
   /** 0 = full quality for the detected tier; each step sheds load. */
   private shed = 0
 
@@ -85,7 +89,8 @@ export class VortexScene {
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: this.quality.tier >= 2,
+      // With the post chain, MSAA lives on its HDR target instead.
+      antialias: !this.quality.post && this.quality.tier >= 2,
       powerPreference: 'high-performance',
       stencil: false,
       alpha: false,
@@ -107,13 +112,23 @@ export class VortexScene {
     this.scene.add(sky)
     this.parts.push({ dispose: () => (sky.geometry.dispose(), (sky.material as THREE.Material).dispose()) })
 
-    this.oculus = createOculus(env, this.quality.domeRings)
-    this.scene.add(this.oculus.group)
-    this.parts.push(this.oculus)
+    // 2x MSAA: 4x cost ~2.5 ms more per frame on this scene, which forced DPR
+    // down to 1.25; 2x samples at a higher DPR is the sharper trade.
+    if (this.quality.post) this.post = new Post(2)
 
-    this.terraces = createTerraces(this.u, env, { bushes: this.quality.bushes, trees: this.quality.trees }, flightPath())
-    this.scene.add(this.terraces.group)
-    this.parts.push(this.terraces)
+    this.roof = createRoof(this.u, env, this.quality.roof)
+    this.scene.add(this.roof.group)
+    this.parts.push(this.roof)
+
+    const f = this.quality.forest
+    const counts = Object.fromEntries(Object.entries(FOREST_BASE).map(([k, v]) => [k, Math.round(v * f)])) as typeof FOREST_BASE
+    this.forest = createForest(this.u, counts, { a2c: !!this.post }, flightPath())
+    this.scene.add(this.forest.group)
+    this.parts.push(this.forest)
+
+    this.arch = createArchitecture(env)
+    this.scene.add(this.arch.group)
+    this.parts.push(this.arch)
 
     const basin = createBasin(this.u)
     this.basinWater = basin.water
@@ -121,8 +136,8 @@ export class VortexScene {
     this.parts.push(basin)
 
     const falls = createWaterfall(this.u, this.quality.sheetSegments)
-    falls.setGlowVisible(this.quality.bloom)
-    this.falls = falls
+    // Additive night halo stands in for bloom where there is no post chain.
+    falls.setGlowVisible(!this.quality.post && this.quality.tier >= 1)
     this.scene.add(falls.group)
     this.parts.push(falls)
 
@@ -131,7 +146,7 @@ export class VortexScene {
     this.scene.add(particles.object)
     this.parts.push(particles)
 
-    this.lights = createLightShow(this.renderer, this.scene, this.camera, this.u)
+    this.lights = createLightShow(this.renderer, this.scene, this.camera, this.u, this.post)
 
     if (new URLSearchParams(location.search).has('perf')) this.perf = new PerfOverlay()
     this.resize()
@@ -209,6 +224,7 @@ export class VortexScene {
     const prevDpr = this.renderer.getPixelRatio()
     this.renderer.setPixelRatio(1)
     this.renderer.setSize(width, height, false)
+    this.post?.setSize(width, height)
     this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
     this.u.uViewportH.value = height
@@ -245,6 +261,7 @@ export class VortexScene {
     document.removeEventListener('visibilitychange', this.onVisibility)
     this.parts.forEach((p) => p.dispose())
     this.lights.dispose()
+    this.post?.dispose()
     this.perf?.dispose()
     this.envTarget.dispose()
     this.renderer.dispose()
@@ -274,6 +291,7 @@ export class VortexScene {
     const h = this.canvas.clientHeight || window.innerHeight
     this.renderer.setPixelRatio(this.dpr)
     this.renderer.setSize(w, h, false)
+    this.post?.setSize(Math.round(w * this.dpr), Math.round(h * this.dpr))
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
     this.rig.setAspect(w / h)
@@ -283,7 +301,8 @@ export class VortexScene {
 
   /**
    * Adaptive quality, in the spirit of drei's PerformanceMonitor + AdaptiveDpr:
-   * every 60 frames, if the average frame is slower than ~52 fps, first lower
+   * every 60 frames, if the average is under 57 fps or more than 3 frames
+   * missed a vsync, first lower
    * DPR in 0.25 steps (down to 1), then shed load (particles, foliage, glow).
    * Fast frames slowly restore DPR, then load. Frames while the tab was
    * throttled are ignored.
@@ -293,17 +312,19 @@ export class VortexScene {
     this.frameTimes.push(dt)
     if (this.frameTimes.length < 60) return
     const avg = this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length
+    // Missed vsyncs show up as a few long frames, not a slow average.
+    const slow = this.frameTimes.filter((t) => t > 0.0205).length
     this.frameTimes.length = 0
     if (this.time - this.lastAdjust < 1.5) return
     const cap = Math.min(window.devicePixelRatio || 1, this.quality.dprCap)
     const floor = Math.min(1, cap)
-    if (avg > 1 / 52) {
+    if (avg > 1 / 57 || slow > 3) {
       this.lastAdjust = this.time
       if (this.dpr > floor) {
         this.dpr = Math.max(floor, this.dpr - 0.25)
         this.resize()
       } else if (this.shed < 3) this.setShed(this.shed + 1)
-    } else if (avg < 1 / 58.5 && this.upgrades < 4) {
+    } else if (avg < 1 / 59 && slow === 0 && this.upgrades < 4) {
       this.lastAdjust = this.time
       if (this.shed > 0) this.setShed(this.shed - 1)
       else if (this.dpr < cap) {
@@ -317,8 +338,8 @@ export class VortexScene {
   private setShed(level: number) {
     this.shed = level
     this.particles.setFraction([1, 0.65, 0.45, 0.3][level])
-    this.terraces.setDensity([1, 0.8, 0.6, 0.45][level])
-    this.falls.setGlowVisible(this.quality.bloom && level < 2)
+    this.forest.setDensity([1, 0.8, 0.6, 0.45][level])
+    if (this.post) this.post.bloom = this.quality.bloom && level < 2
   }
 
   private updatePointer(dt: number) {
@@ -372,8 +393,9 @@ export class VortexScene {
     this.rig.update(this.beat, this.time, this.reducedMotion)
     this.updatePointer(rawDt)
     this.lights.update(this.night, rawDt)
-    this.oculus.update(this.night)
-    this.terraces.update(this.night)
+    this.roof.update(this.night)
+    this.forest.update(this.night)
+    this.arch.update(this.time, this.night)
 
     this.lights.render()
     this.adapt(rawDt)

@@ -48,7 +48,11 @@ export function noscriptContent(): Plugin {
   }
 }
 
-/** Dev only: POST a PNG data URL to /__og-capture to save public/og.png. */
+/**
+ * Dev only: POST a PNG data URL to /__og-capture to save public/og.png, or to
+ * /__og-capture?name=foo to save reference/compare/foo.png (scene captures
+ * for comparing against the reference photo).
+ */
 export function ogCapture(): Plugin {
   return {
     name: 'portfolio-og-capture',
@@ -67,8 +71,14 @@ export function ogCapture(): Plugin {
             res.statusCode = 400
             return res.end('expected a PNG data URL')
           }
-          writeFileSync(resolve(server.config.root, 'public/og.png'), Buffer.from(m[1], 'base64'))
-          res.end('saved')
+          const name = new URL(req.url ?? '', 'http://x').searchParams.get('name')
+          if (name && !/^[\w-]+$/.test(name)) {
+            res.statusCode = 400
+            return res.end('bad name')
+          }
+          const out = name ? `reference/compare/${name}.png` : 'public/og.png'
+          writeFileSync(resolve(server.config.root, out), Buffer.from(m[1], 'base64'))
+          res.end('saved ' + out)
         })
       })
     },

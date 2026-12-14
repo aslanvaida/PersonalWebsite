@@ -1,12 +1,18 @@
 import * as THREE from 'three'
 
-/** World layout (metres-ish). The waterfall falls along the +Y axis. */
+/**
+ * World layout (metres-ish). The waterfall falls along the +Y axis from the
+ * oculus (a vertical glass throat at the bottom of the funnel roof) into the
+ * basin. Proportions follow the reference photo: a tall column about half the
+ * oculus width, a wide toroidal roof, and a forest valley that rises gently to
+ * a green perimeter wall.
+ */
 export const WORLD = {
   fallTop: 40.6,
-  oculusY: 40.8,
-  oculusR: 5.6,
-  basinR: 12.6,
-  domeR: 74,
+  oculusY: 41,
+  oculusR: 8.5,
+  basinR: 13.5,
+  domeR: 120,
 } as const
 
 export const MAX_SPLASH = 8
@@ -31,6 +37,18 @@ export function createSharedUniforms() {
     uSplash: { value: Array.from({ length: MAX_SPLASH }, () => new THREE.Vector4(0, -999, 0, -999)) },
     uViewportH: { value: 800 },
     uPixelRatio: { value: 1 },
+    /** Atmospheric haze shared by every custom shader (mirrors scene.fog). */
+    uFogColor: { value: new THREE.Color('#cfe3da') },
+    uFogDensity: { value: 0.0055 },
+    /** Direction towards the key light (high, slightly to the side). */
+    uSunDir: { value: new THREE.Vector3(0.25, 1, 0.18).normalize() },
+    /** Foliage / terrain lighting (mirrors the scene's hemisphere + key lights). */
+    uKeyCol: { value: new THREE.Color('#fff8ec') },
+    uSkyCol: { value: new THREE.Color('#dcefff') },
+    uBounceCol: { value: new THREE.Color('#9cc48a') },
+    uKeyI: { value: 1.6 },
+    uSkyI: { value: 1.0 },
+    uBounceI: { value: 0.35 },
   }
 }
 
@@ -47,6 +65,16 @@ uniform vec3 uRayO;
 uniform vec3 uRayD;
 uniform vec3 uPointerVel;
 uniform vec4 uSplash[${MAX_SPLASH}];
+uniform vec3 uFogColor;
+uniform float uFogDensity;
+uniform vec3 uSunDir;
+
+// Exponential-squared haze toward the pale blue-green interior air.
+vec3 applyHaze(vec3 col, vec3 world){
+  float d = length(world - cameraPosition);
+  float f = 1.0 - exp(-pow(uFogDensity * d, 2.0));
+  return mix(col, uFogColor, clamp(f, 0.0, 1.0));
+}
 
 vec3 mod289(vec3 x){ return x - floor(x * (1.0 / 289.0)) * 289.0; }
 vec4 mod289(vec4 x){ return x - floor(x * (1.0 / 289.0)) * 289.0; }

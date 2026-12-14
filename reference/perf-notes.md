@@ -59,3 +59,32 @@ What changed:
    Both were left out.
 
 Draw calls: about 20 in total. No real-time shadows.
+
+## After the scene rebuild (Part 2)
+
+The rebuilt scene (lattice roof, instanced forest with alpha-to-coverage leaves,
+viaduct and train, building, bridge, post chain with bloom/vignette/grain)
+costs more per pixel than the Part 1 scene. First measurement on the
+production build: hero 47 fps (GPU 19 ms at DPR 1.5). Fixes:
+
+- Sky dome drawn after the opaque scene, so depth test rejects everything but
+  the oculus (was a full-screen pass under the roof).
+- Foliage instances sorted near-to-far from the hero camera so early-z
+  rejects hidden leaves; no `discard` on the alpha-to-coverage path.
+- Night show lighting in the foliage shader skipped by day.
+- Mist sprites capped at 110 px.
+- 2x instead of 4x MSAA on the HDR target (4x cost ~2.5 ms and forced DPR to 1.25).
+- Adaptive scaler also reacts to missed vsyncs (>3 frames over 20.5 ms per 60),
+  not only a slow average.
+
+Production build, 1440x900, tier 3, settled DPR 1.5:
+
+| where    | fps | p95 ms | max ms | frames >25 ms | GPU ms |
+|----------|-----|--------|--------|---------------|--------|
+| hero     | 60  | 18.6   | 28.4   | 4 (settling)  | 10.7   |
+| projects | 60  | 17.5   | 28.6   | 1             | 10.6   |
+| contact  | 60  | 17.5   | 17.8   | 0             | 13.9   |
+| scroll 1 | 60  | 17.8   | 18.9   | 0             | –      |
+| scroll 2 | 60  | 17.8   | 21.4   | 0             | –      |
+
+Draw calls: 41 per frame including post passes (forest is 9 instanced meshes), ~0.73M triangles.

@@ -2,10 +2,17 @@ import * as THREE from 'three'
 import { GLSL_COMMON, WORLD, type SharedUniforms } from './shared'
 import { createStreakTexture } from './textures'
 
-/** Radius of the falling water column at height y (thins as it accelerates, flares at impact). */
+/**
+ * Radius of the falling column at height y: flared where it leaves the
+ * oculus, slightly narrower mid-fall, spreading into the mist at the bottom.
+ */
 export const SHEET_RADIUS_GLSL = /* glsl */ `
 float sheetR(float y){
-  return mix(4.7, 3.75, smoothstep(${WORLD.fallTop.toFixed(1)}, 16.0, y)) + smoothstep(5.0, 0.0, y) * 1.0;
+  float top = smoothstep(33.0, ${WORLD.fallTop.toFixed(1)}, y);
+  float mid = 1.0 - abs(clamp((y - 26.0) / 14.0, -1.0, 1.0));
+  float low = smoothstep(30.0, 4.0, y);
+  float bot = smoothstep(7.0, 0.0, y);
+  return 4.5 + 0.9 * top * top - 0.3 * mid + 0.9 * low + 1.6 * bot * bot;
 }
 `
 
@@ -52,6 +59,9 @@ export function createWaterfall(u: SharedUniforms, segments: [number, number]) {
     ${GLSL_COMMON}
     uniform float uLayer;
     uniform sampler2D uStreak;
+    uniform vec3 uCore;
+    uniform vec3 uEdge;
+    uniform vec3 uThin;
     varying vec3 vWorld;
     varying vec3 vNormalW;
     varying float vAng;
@@ -77,12 +87,20 @@ export function createWaterfall(u: SharedUniforms, segments: [number, number]) {
       float facing = abs(dot(V, normalize(vNormalW)));
       float fres = pow(1.0 - facing, 2.2);
 
-      float alpha = (0.18 + 0.7 * streak * streak) * (0.55 + 0.6 * fres) * (1.0 - uLayer * 0.3);
-      alpha *= smoothstep(${(WORLD.fallTop + 0.2).toFixed(1)}, ${(WORLD.fallTop - 1.5).toFixed(1)}, y);
-      alpha *= smoothstep(-0.3, 0.6, y);
+      // Translucent silvery-white with a pale aqua tint: the core is dense,
+      // the silhouette edges thin out so the trees behind show through.
+      float body = pow(facing, 0.75);
+      float alpha = mix(0.12, 0.85, body) * (0.5 + 0.5 * streak) * (1.0 - uLayer * 0.3);
+      alpha *= smoothstep(${(WORLD.fallTop + 0.2).toFixed(1)}, ${(WORLD.fallTop - 1.2).toFixed(1)}, y);
+      // Lower fifth breaks up into the mist cloud (particles take over).
+      alpha *= smoothstep(2.0, 11.0, y + streak * 4.0);
 
-      vec3 day = mix(vec3(0.42, 0.66, 0.70), vec3(0.97, 1.0, 1.0), smoothstep(0.1, 0.9, streak));
-      day += fres * 0.12;
+      vec3 day = mix(uThin, uEdge, smoothstep(0.1, 0.7, body));
+      day = mix(day, uCore, smoothstep(0.35, 0.95, streak) * body);
+      // Only the brightest strands rise above the bloom threshold.
+      day *= 1.0 + 0.9 * pow(streak, 3.0) * body;
+      day += fres * 0.06;
+      day = applyHaze(day, vWorld);
 
       vec3 sc = showColor(y + vAng * 3.0);
       float bands = 0.5 + 0.5 * sin(y * 0.5 + uTime * 2.0);                // bands rolling down
@@ -110,7 +128,14 @@ export function createWaterfall(u: SharedUniforms, segments: [number, number]) {
   // front faces and the inner layer its far wall: half the fill of DoubleSide.
   const makeLayer = (layer: number) =>
     new THREE.ShaderMaterial({
-      uniforms: { ...u, uLayer: { value: layer }, uStreak: { value: streakTex } },
+      uniforms: {
+        ...u,
+        uLayer: { value: layer },
+        uStreak: { value: streakTex },
+        uCore: { value: new THREE.Color('#e8f4f4') },
+        uEdge: { value: new THREE.Color('#bfe3e3') },
+        uThin: { value: new THREE.Color('#9ed6d2') },
+      },
       vertexShader,
       fragmentShader,
       transparent: true,
