@@ -62,7 +62,7 @@ export function createLightShow(
       u.uSkyCol.value.copy(daySky).lerp(nightSky, night)
       fog.color.copy(PALETTE.dayHaze).lerp(PALETTE.nightHaze, night)
       u.uFogColor.value.copy(fog.color)
-      fog.density = u.uFogDensity.value = L(0.0021, 0.008, night)
+      fog.density = u.uFogDensity.value = L(0.0014, 0.008, night)
       exposure = L(DAY.exposure, NIGHT.exposure, night)
       renderer.toneMappingExposure = exposure
     },

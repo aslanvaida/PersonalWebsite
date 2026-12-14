@@ -93,7 +93,7 @@ export function createParticles(u: SharedUniforms, count: number) {
           float rise = life * (3.0 + 9.0 * aSeed.w * aSeed.w);
           p = vec3(cos(a2) * r + life * 2.5, 0.4 + rise, sin(a2) * r);
           size = 3.2 + 4.2 * aSeed.w + life * 2.0;
-          alpha = 0.06 * sin(life * 3.14159) * (1.0 - 0.6 * spread);
+          alpha = 0.042 * sin(life * 3.14159) * (1.0 - 0.6 * spread);
           dayCol = vec3(1.0);
         } else {
           // Click / tap splash bursts.

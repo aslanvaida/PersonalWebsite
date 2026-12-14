@@ -29,7 +29,7 @@ const PRESETS: Record<Tier, Omit<Quality, 'tier' | 'mobile'>> = {
   0: { particles: 8_000, dprCap: 1, post: false, bloom: false, forest: 0.3, sheetSegments: [48, 60], roof: { segments: 160, rings: 70 } },
   1: { particles: 18_000, dprCap: 1.5, post: false, bloom: false, forest: 0.5, sheetSegments: [72, 100], roof: { segments: 200, rings: 90 } },
   2: { particles: 40_000, dprCap: 1.75, post: true, bloom: true, forest: 0.75, sheetSegments: [96, 140], roof: { segments: 256, rings: 110 } },
-  3: { particles: 60_000, dprCap: 1.75, post: true, bloom: true, forest: 1, sheetSegments: [128, 180], roof: { segments: 320, rings: 130 } },
+  3: { particles: 44_000, dprCap: 1.75, post: true, bloom: true, forest: 1, sheetSegments: [128, 180], roof: { segments: 320, rings: 130 } },
 }
 
 export function webglAvailable(): boolean {

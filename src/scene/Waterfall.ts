@@ -81,15 +81,27 @@ export function createWaterfall(u: SharedUniforms, segments: [number, number]) {
       float u = q.x / 6.28318 + uLayer * 0.37;
       vec4 s1 = texture2D(uStreak, vec2(u * 3.0, q.y * 0.018 + fall * 0.16));
       vec4 s2 = texture2D(uStreak, vec2(u * 5.0 + 0.5, q.y * 0.034 + fall * 0.42));
-      float streak = smoothstep(0.22, 0.86, s1.b * 0.3 + s1.g * 0.3 + s2.r * 0.55);
+      // Fine vertical strands as a scrolling normal map: the across-sheet
+      // slope of a fast, high-frequency strand layer bends the normal.
+      float e = 0.004;
+      vec2 fq = vec2(u * 13.0 + 0.21, q.y * 0.075 + fall * 0.95);
+      float fa = texture2D(uStreak, fq + vec2(e, 0.0)).r;
+      float fb = texture2D(uStreak, fq - vec2(e, 0.0)).r;
+      float fine = (fa + fb) * 0.5;
+      float streak = smoothstep(0.22, 0.86, s1.b * 0.3 + s1.g * 0.3 + s2.r * 0.55 + fine * 0.18);
 
       vec3 V = normalize(cameraPosition - vWorld);
-      float facing = abs(dot(V, normalize(vNormalW)));
+      vec3 radialN = normalize(vNormalW);
+      vec3 tangent = vec3(-sin(vAng), 0.0, cos(vAng));
+      vec3 N = normalize(radialN + tangent * (fa - fb) * 9.0);
+      float facing = abs(dot(V, radialN));
       float fres = pow(1.0 - facing, 2.2);
+      float glint = pow(max(dot(reflect(-V, N), uSunDir), 0.0), 40.0);
 
       // Translucent silvery-white with a pale aqua tint: the core is dense,
-      // the silhouette edges thin out so the trees behind show through.
-      float body = pow(facing, 0.75);
+      // the silhouette edges thin out so the trees behind show through, but
+      // the outline of the column stays well defined.
+      float body = smoothstep(0.06, 0.55, facing);
       float alpha = mix(0.12, 0.85, body) * (0.5 + 0.5 * streak) * (1.0 - uLayer * 0.3);
       alpha *= smoothstep(${(WORLD.fallTop + 0.2).toFixed(1)}, ${(WORLD.fallTop - 1.2).toFixed(1)}, y);
       // Lower fifth breaks up into the mist cloud (particles take over).
@@ -100,6 +112,9 @@ export function createWaterfall(u: SharedUniforms, segments: [number, number]) {
       // Only the brightest strands rise above the bloom threshold.
       day *= 1.0 + 0.9 * pow(streak, 3.0) * body;
       day += fres * 0.06;
+      // Strand relief: light catches the ridges, the grooves fall darker.
+      day *= 0.92 + 0.16 * max(dot(N, normalize(uSunDir + V)), 0.0);
+      day += glint * 0.35 * body;
       day = applyHaze(day, vWorld);
 
       vec3 sc = showColor(y + vAng * 3.0);

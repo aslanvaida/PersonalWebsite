@@ -115,7 +115,8 @@ export class VortexScene {
 
     // 2x MSAA: 4x cost ~2.5 ms more per frame on this scene, which forced DPR
     // down to 1.25; 2x samples at a higher DPR is the sharper trade.
-    if (this.quality.post) this.post = new Post(2)
+    const msaa = Number(new URLSearchParams(location.search).get("msaa")) || 2
+    if (this.quality.post) this.post = new Post(msaa)
 
     this.roof = createRoof(this.u, env, this.quality.roof)
     this.scene.add(this.roof.group)
@@ -123,7 +124,7 @@ export class VortexScene {
 
     const f = this.quality.forest
     const counts = Object.fromEntries(Object.entries(FOREST_BASE).map(([k, v]) => [k, Math.round(v * f)])) as typeof FOREST_BASE
-    this.forest = createForest(this.u, counts, { a2c: !!this.post }, flightPath())
+    this.forest = createForest(this.u, counts, { a2c: !!this.post, anisotropy: this.renderer.capabilities.getMaxAnisotropy() }, flightPath())
     this.scene.add(this.forest.group)
     this.parts.push(this.forest)
 
@@ -304,7 +305,7 @@ export class VortexScene {
    * Adaptive quality, in the spirit of drei's PerformanceMonitor + AdaptiveDpr:
    * every 60 frames, if the average is under 57 fps or more than 3 frames
    * missed a vsync, first lower
-   * DPR in 0.25 steps (down to 1), then shed load (particles, foliage, glow).
+   * DPR in 0.25 steps (down to 1.25), then shed load (particles, foliage, glow).
    * Fast frames slowly restore DPR, then load. Frames while the tab was
    * throttled are ignored.
    */
@@ -318,14 +319,15 @@ export class VortexScene {
     this.frameTimes.length = 0
     if (this.time - this.lastAdjust < 1.5) return
     const cap = Math.min(window.devicePixelRatio || 1, this.quality.dprCap)
-    const floor = Math.min(1, cap)
+    // Never below 1.25 on screens that have it: under that the scene goes soft.
+    const floor = Math.min(1.25, cap)
     if (avg > 1 / 57 || slow > 3) {
       this.lastAdjust = this.time
       if (this.dpr > floor) {
         this.dpr = Math.max(floor, this.dpr - 0.25)
         this.resize()
       } else if (this.shed < 3) this.setShed(this.shed + 1)
-    } else if (avg < 1 / 59 && slow === 0 && this.upgrades < 4) {
+    } else if (avg < 1 / 59 && slow === 0 && this.upgrades < 4 && this.time - this.lastAdjust > 4) {
       this.lastAdjust = this.time
       if (this.shed > 0) this.setShed(this.shed - 1)
       else if (this.dpr < cap) {

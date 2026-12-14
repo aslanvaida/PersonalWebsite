@@ -88,6 +88,7 @@ export class Post {
         uTime: { value: 0 },
         uRes: { value: new THREE.Vector2(1, 1) },
         uNight: { value: 0 },
+        uSharpen: { value: 0.25 },
       },
       vertexShader: FULLSCREEN_VS,
       fragmentShader: /* glsl */ `
@@ -98,7 +99,27 @@ export class Post {
         uniform float uTime;
         uniform vec2 uRes;
         uniform float uNight;
+        uniform float uSharpen;
         varying vec2 vUv;
+
+        // Contrast-adaptive sharpening (after AMD FidelityFX CAS): a 5-tap
+        // cross whose negative lobe shrinks where local contrast is already
+        // high, so edges crisp up without halos. Amplitude is judged on
+        // tone-compressed values so bright HDR highlights don't dominate.
+        vec3 sharpened(vec2 uv){
+          vec2 px = 1.0 / uRes;
+          vec3 a = texture2D(tScene, uv + vec2(0.0, -px.y)).rgb;
+          vec3 b = texture2D(tScene, uv + vec2(-px.x, 0.0)).rgb;
+          vec3 c = texture2D(tScene, uv).rgb;
+          vec3 d = texture2D(tScene, uv + vec2(px.x, 0.0)).rgb;
+          vec3 e = texture2D(tScene, uv + vec2(0.0, px.y)).rgb;
+          vec3 ta = a / (1.0 + a), tb = b / (1.0 + b), tc = c / (1.0 + c), td = d / (1.0 + d), te = e / (1.0 + e);
+          vec3 mn = min(min(min(ta, tb), min(tc, td)), te);
+          vec3 mx = max(max(max(ta, tb), max(tc, td)), te);
+          vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, 1e-4), 0.0, 1.0));
+          vec3 w = -amp * mix(0.125, 0.2, uSharpen);
+          return max((c + w * (a + b + d + e)) / (1.0 + 4.0 * w), 0.0);
+        }
 
         // ACES filmic fit (same curve as three.js ACESFilmicToneMapping).
         vec3 postRRTFit(vec3 v){
@@ -119,7 +140,7 @@ export class Post {
         float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
         void main(){
-          vec3 c = texture2D(tScene, vUv).rgb;
+          vec3 c = uSharpen > 0.0 ? sharpened(vUv) : texture2D(tScene, vUv).rgb;
           c += texture2D(tBloom, vUv).rgb * uBloom;
           c = aces(c * uExposure);
           // Grade: slightly lifted shadows, gentle saturation in daylight.

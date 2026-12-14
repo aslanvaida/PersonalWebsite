@@ -56,7 +56,7 @@ export function createStreakTexture(size = 256) {
   tex.magFilter = THREE.LinearFilter
   tex.minFilter = THREE.LinearMipmapLinearFilter
   tex.generateMipmaps = true
-  tex.anisotropy = 4
+  tex.anisotropy = 16 // three clamps to the GPU maximum
   tex.needsUpdate = true
   return tex
 }

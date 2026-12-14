@@ -201,7 +201,6 @@ button {
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 18% 70% at 50% 40%, rgba(255, 255, 255, 0.7), transparent 70%),
     radial-gradient(ellipse 90% 50% at 50% 110%, rgba(62, 123, 53, 0.75), transparent 70%),
     linear-gradient(180deg, #dceff5 0%, #cfe3da 50%, #8db33a 100%);
 }

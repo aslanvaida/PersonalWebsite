@@ -113,10 +113,15 @@ export function createRoof(u: SharedUniforms, envMap: THREE.Texture, quality: { 
       varying vec3 vWorld;
       varying vec3 vN;
 
+      // Box-filtered line coverage ("pristine grid"): the line is never drawn
+      // thinner than one pixel; below that its intensity falls off instead,
+      // so the lattice stays crisp and doesn't crawl while the camera moves.
       float lineMask(float x, float halfWidth){
+        float w = max(length(vec2(dFdx(x), dFdy(x))), 1e-5);
+        float hwDraw = max(halfWidth, w * 0.5);
         float d = abs(fract(x + 0.5) - 0.5);
-        float aa = fwidth(x) * 0.9;
-        return 1.0 - smoothstep(halfWidth - aa, halfWidth + aa, d);
+        float cov = clamp((min(d + w * 0.5, hwDraw) - max(d - w * 0.5, -hwDraw)) / w, 0.0, 1.0);
+        return cov * (halfWidth / hwDraw);
       }
 
       void main(){
@@ -128,7 +133,7 @@ export function createRoof(u: SharedUniforms, envMap: THREE.Texture, quality: { 
         // Steel members: two crossing spirals and the rings through their
         // nodes. Width is a fraction of the cell, so members thicken toward
         // the wide outer cells as on the real gridshell.
-        float hw = 0.034;
+        float hw = 0.042;
         float la = lineMask(a, hw);
         float lb = lineMask(b, hw);
         float lr = lineMask(g.y, hw * 0.8);
@@ -137,7 +142,7 @@ export function createRoof(u: SharedUniforms, envMap: THREE.Texture, quality: { 
         float edge = max(max(lineMask(a, hw * 2.6), lineMask(b, hw * 2.6)), lineMask(g.y, hw * 2.2)) - members;
         // Once cells shrink to a few pixels, fade to their average instead of shimmering.
         float cellPx = 1.0 / max(fwidth(a), 1e-4);
-        float detail = smoothstep(2.5, 7.0, cellPx);
+        float detail = smoothstep(2.0, 6.0, cellPx);
         members = mix(0.2, members, detail);
         edge = mix(0.16, edge, detail);
 

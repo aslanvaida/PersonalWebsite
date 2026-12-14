@@ -73,15 +73,16 @@ vec3 lightFoliage(vec3 albedo, vec3 N, vec3 world, float ao, float trans){
 
 const lime = new THREE.Color('#a7c957')
 
-function foliageMaterial(u: SharedUniforms, atlas: THREE.Texture, a2c: boolean) {
+function foliageMaterial(u: SharedUniforms, atlas: THREE.Texture, normal: THREE.Texture, a2c: boolean) {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     alphaToCoverage: a2c,
-    uniforms: { ...u, uAtlas: { value: atlas }, uLime: { value: lime } },
+    uniforms: { ...u, uAtlas: { value: atlas }, uNormal: { value: normal }, uLime: { value: lime } },
     defines: a2c ? { A2C: 1 } : {},
     vertexShader: /* glsl */ `
       ${GLSL_COMMON}
       attribute vec4 aLeaf; // tile (-1 = bark), ao, sway weight, translucency
+      attribute float aRand; // per card, 0..1
       varying vec2 vUv;
       varying vec3 vN;
       varying vec3 vWorld;
@@ -97,10 +98,20 @@ function foliageMaterial(u: SharedUniforms, atlas: THREE.Texture, a2c: boolean) 
         p.z += (cos(uTime * 0.75 + ph * 1.3 + p.x * 0.2) * 0.07) * sw;
         vec4 w = modelMatrix * instanceMatrix * vec4(p, 1.0);
         vWorld = w.xyz;
+        // Distant crowns drop up to 45% of their leaf cards (they sit in the
+        // haze, and it saves most of the overdraw). Whole cards collapse, so
+        // the cut is clean.
+        float dI = distance(cameraPosition, (modelMatrix * vec4(ip, 1.0)).xyz);
+        float thin = smoothstep(55.0, 110.0, dI) * 0.45;
+        if (aLeaf.x > -0.5 && aRand < thin) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          return;
+        }
         vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
         float tile = aLeaf.x;
         vec2 off = vec2(mod(tile, 2.0) * 0.5, (1.0 - floor(tile / 2.0)) * 0.5);
-        vUv = off + (uv * 0.98 + 0.01) * 0.5;
+        // Bark keeps raw uv (around, along in metres) for its procedural texture.
+        vUv = tile < -0.5 ? uv : off + (uv * 0.98 + 0.01) * 0.5;
         vCol = instanceColor;
         vLeaf = aLeaf.xyw;
         gl_Position = projectionMatrix * viewMatrix * w;
@@ -110,6 +121,7 @@ function foliageMaterial(u: SharedUniforms, atlas: THREE.Texture, a2c: boolean) 
       ${GLSL_COMMON}
       ${FOLIAGE_LIGHT}
       uniform sampler2D uAtlas;
+      uniform sampler2D uNormal;
       uniform vec3 uLime;
       varying vec2 vUv;
       varying vec3 vN;
@@ -119,8 +131,19 @@ function foliageMaterial(u: SharedUniforms, atlas: THREE.Texture, a2c: boolean) 
       void main(){
         vec3 albedo;
         float trans = vLeaf.z;
+        vec3 N = normalize(vN);
+        float edgeLight = 0.0;
         if (vLeaf.x < -0.5) {
-          albedo = vec3(0.16, 0.13, 0.10);
+          // Bark: seamless vertical furrows plus fine grain (u wraps around the limb).
+          float a = vUv.x * 6.2831853;
+          vec3 q = vec3(cos(a) * 1.3, sin(a) * 1.3, vUv.y * 0.9);
+          float furrow = snoise(q * vec3(2.2, 2.2, 0.55)) * 0.5 + 0.5;
+          float grain = snoise(q * 7.0) * 0.5 + 0.5;
+          float b = smoothstep(0.25, 0.8, furrow) * 0.75 + grain * 0.25;
+          albedo = mix(vec3(0.07, 0.06, 0.05), vec3(0.27, 0.23, 0.18), b);
+          // Furrow relief: tilt the normal sideways with the furrow pattern.
+          vec3 side = cross(N, vec3(0.0, 1.0, 0.0));
+          N = normalize(N + (furrow - 0.5) * 0.35 * side / max(length(side), 1e-3));
           trans = 0.0;
           gl_FragColor.a = 1.0;
         } else {
@@ -134,13 +157,39 @@ function foliageMaterial(u: SharedUniforms, atlas: THREE.Texture, a2c: boolean) 
           #else
             if (a < 0.5) discard;
           #endif
-          albedo = vCol * (0.38 + 0.62 * t.r);
+          albedo = vCol * (0.36 + 0.64 * t.r);
+          // Per-leaf variation (atlas G): brightness, plus a few yellower and
+          // a few bluer leaves in every cluster.
+          float v = t.g;
+          albedo *= 0.8 + 0.4 * v;
+          albedo = mix(albedo, albedo * vec3(1.2, 1.08, 0.55), smoothstep(0.78, 1.0, v) * 0.6);
+          albedo = mix(albedo, albedo * vec3(0.85, 0.98, 1.05), smoothstep(0.22, 0.0, v) * 0.5);
           // Sunlit tops lean lime / yellow-green.
           float top = smoothstep(0.35, 0.95, vN.y);
-          albedo = mix(albedo, uLime * (0.6 + 0.4 * t.r), top * 0.14 * (1.0 - uNight));
+          albedo = mix(albedo, uLime * (0.6 + 0.4 * t.r), top * 0.12 * (1.0 - uNight));
+          // Leaf relief from the normal map, in a screen-derivative tangent
+          // frame. Skipped in the distance, where it is sub-pixel anyway.
+          float near = 1.0 - smoothstep(60.0, 85.0, distance(cameraPosition, vWorld));
+          vec3 dpx = dFdx(vWorld);
+          vec3 dpy = dFdy(vWorld);
+          vec2 dux = dFdx(vUv);
+          vec2 duy = dFdy(vUv);
+          vec3 Tn = dpx * duy.y - dpy * dux.y;
+          vec3 Bn = dpy * dux.x - dpx * duy.x;
+          float inv = inversesqrt(max(max(dot(Tn, Tn), dot(Bn, Bn)), 1e-12));
+          if (near > 0.0) {
+            vec3 nm = texture2D(uNormal, vUv).xyz * 2.0 - 1.0;
+            N = normalize(N + (Tn * nm.x + Bn * nm.y) * inv * 0.55 * near);
+          }
+          edgeLight = t.b;
         }
-        vec3 N = normalize(vN);
         vec3 col = lightFoliage(albedo, N, vWorld, vLeaf.y, trans);
+        // Crown silhouettes facing the sun glow yellow-green where light
+        // comes through the outer leaves; leaf rims catch a little more.
+        vec3 V = normalize(cameraPosition - vWorld);
+        float rim = pow(1.0 - abs(dot(normalize(vN), V)), 2.0);
+        float sunSide = max(dot(normalize(vN), uSunDir), 0.0);
+        col += albedo * vec3(1.3, 1.25, 0.45) * uKeyI * (rim * sunSide * 0.55 + edgeLight * 0.12) * vLeaf.y * (1.0 - uNight);
         col = applyHaze(col, vWorld);
         #ifdef A2C
           gl_FragColor = vec4(col, gl_FragColor.a);
@@ -162,13 +211,21 @@ class Builder {
   nor: number[] = []
   uv: number[] = []
   leaf: number[] = []
+  rnd: number[] = []
   idx: number[] = []
+  private seed = 7
+  private r = 0
+  private next() {
+    this.seed = (this.seed * 16807) % 2147483647
+    this.r = this.seed / 2147483647
+  }
 
   private v(p: THREE.Vector3, n: THREE.Vector3, u: number, v: number, leaf: [number, number, number, number]) {
     this.pos.push(p.x, p.y, p.z)
     this.nor.push(n.x, n.y, n.z)
     this.uv.push(u, v)
     this.leaf.push(...leaf)
+    this.rnd.push(this.r)
     return this.pos.length / 3 - 1
   }
 
@@ -197,6 +254,7 @@ class Builder {
       [0, 1],
       [1, 1],
     ]
+    this.next()
     const ids = corners.map((c, i) => this.v(c, nFrom(c), uvs[i][0], uvs[i][1], [tile, ao, sway(c), trans]))
     this.idx.push(ids[0], ids[1], ids[2], ids[1], ids[3], ids[2])
   }
@@ -204,6 +262,7 @@ class Builder {
   /** Curved strip through `pts`, `width` across at each point (tapered by `taper`). */
   strip(pts: THREE.Vector3[], across: THREE.Vector3, width: number, nFrom: (p: THREE.Vector3) => THREE.Vector3, tile: number, ao: number, sway: (p: THREE.Vector3) => number, trans: number, flipV = false) {
     const start = this.pos.length / 3
+    this.next()
     pts.forEach((p, i) => {
       const t = i / (pts.length - 1)
       const w = width * (1 - 0.55 * t)
@@ -219,26 +278,37 @@ class Builder {
     }
   }
 
-  /** Simple tapered bark cylinder. */
-  trunk(from: THREE.Vector3, to: THREE.Vector3, r0: number, r1: number, sides = 6) {
-    const axis = to.clone().sub(from)
-    const len = axis.length()
-    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.normalize())
+  /** Straight tapered bark cylinder. */
+  trunk(from: THREE.Vector3, to: THREE.Vector3, r0: number, r1: number, sides = 8) {
+    this.limb([from, to], r0, r1, sides)
+  }
+
+  /** Tapered bark tube along a polyline (radius r0 → r1); uv = (around, metres along). */
+  limb(pts: THREE.Vector3[], r0: number, r1: number, sides = 8, ao: [number, number] = [0.55, 1]) {
     const start = this.pos.length / 3
-    for (let k = 0; k <= 1; k++) {
-      for (let i = 0; i < sides; i++) {
+    let along = 0
+    let ref = new THREE.Vector3(1, 0, 0)
+    pts.forEach((p, k) => {
+      const t = k / (pts.length - 1)
+      if (k > 0) along += p.distanceTo(pts[k - 1])
+      const dir = (k < pts.length - 1 ? pts[k + 1].clone().sub(p) : p.clone().sub(pts[k - 1])).normalize()
+      if (Math.abs(dir.dot(ref)) > 0.95) ref = new THREE.Vector3(0, 0, 1)
+      const side = new THREE.Vector3().crossVectors(dir, ref).normalize()
+      const up = new THREE.Vector3().crossVectors(side, dir).normalize()
+      ref = up
+      const r = THREE.MathUtils.lerp(r0, r1, t)
+      for (let i = 0; i <= sides; i++) {
         const a = (i / sides) * Math.PI * 2
-        const r = k ? r1 : r0
-        const n = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)).applyQuaternion(q)
-        const p = new THREE.Vector3(Math.cos(a) * r, k * len, Math.sin(a) * r).applyQuaternion(q).add(from)
-        this.v(p, n, 0, 0, [-1, 0.7 + 0.3 * k, k * 0.3, 0])
+        const n = side.clone().multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a))
+        this.v(p.clone().addScaledVector(n, r), n, i / sides, along, [-1, THREE.MathUtils.lerp(ao[0], ao[1], t), t * 0.3, 0])
       }
-    }
-    for (let i = 0; i < sides; i++) {
-      const a = start + i
-      const b = start + ((i + 1) % sides)
-      this.idx.push(a, b, a + sides, b, b + sides, a + sides)
-    }
+    })
+    const ring = sides + 1
+    for (let k = 0; k < pts.length - 1; k++)
+      for (let i = 0; i < sides; i++) {
+        const a = start + k * ring + i
+        this.idx.push(a, a + 1, a + ring, a + 1, a + ring + 1, a + ring)
+      }
   }
 
   build() {
@@ -247,6 +317,7 @@ class Builder {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3))
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2))
     g.setAttribute('aLeaf', new THREE.Float32BufferAttribute(this.leaf, 4))
+    g.setAttribute('aRand', new THREE.Float32BufferAttribute(this.rnd, 1))
     g.setIndex(this.idx)
     g.computeBoundingSphere()
     return g
@@ -255,48 +326,79 @@ class Builder {
 
 const UP = new THREE.Vector3(0, 1, 0)
 
-/** Cloud-like crown lobe made of leaf cards; normals point out from the lobe centre. */
-function lobe(b: Builder, rand: () => number, c: THREE.Vector3, rx: number, ry: number, cards: number, size: number, swayBase: number) {
-  const nFrom = (p: THREE.Vector3) => p.clone().sub(c).multiply(new THREE.Vector3(1 / rx, 1 / ry, 1 / rx)).add(new THREE.Vector3(0, 0.25, 0)).normalize()
+/**
+ * Leaf cluster: twig-spray cards (atlas tile 0, base at the twig) radiating
+ * from a branch tip. Lighting normals blend the crown's outward direction
+ * with the cluster's, so a crown shades as one mass with clumpy relief; AO
+ * darkens cards deep inside and under the crown.
+ */
+function cluster(
+  b: Builder,
+  rand: () => number,
+  c: THREE.Vector3,
+  R: number,
+  cards: number,
+  size: number,
+  crown: { c: THREE.Vector3; r: number; h: number },
+  swayBase: number,
+) {
+  const nFrom = (p: THREE.Vector3) =>
+    p.clone().sub(crown.c).normalize().multiplyScalar(0.65).add(p.clone().sub(c).normalize().multiplyScalar(0.35)).add(new THREE.Vector3(0, 0.2, 0)).normalize()
   for (let i = 0; i < cards; i++) {
-    const dir = new THREE.Vector3(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1).normalize()
-    const d = 0.55 + 0.45 * Math.sqrt(rand())
-    const p = c.clone().add(new THREE.Vector3(dir.x * rx * d, dir.y * ry * d, dir.z * rx * d))
-    // Cards face roughly outward, randomly rolled.
-    const along = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5)).normalize()
-    const across = new THREE.Vector3().crossVectors(dir, along).normalize()
-    const s = size * (0.8 + rand() * 0.45)
-    const inner = (p.y - (c.y - ry)) / (2 * ry)
-    // Deep self-shadow inside and under the crown; bright outer top.
-    const ao = 0.18 + 0.82 * Math.pow(Math.min(1, 0.15 + inner * 0.9), 1.4) * (0.55 + 0.45 * d)
-    b.card(p, along.multiplyScalar(s), across.multiplyScalar(s), nFrom, 0, ao, (q) => swayBase * Math.max(0, q.y) * 0.12, 0.9, true)
+    const dir = new THREE.Vector3(rand() * 2 - 1, rand() * 1.6 - 0.5, rand() * 2 - 1).normalize()
+    const base = c.clone().addScaledVector(dir, R * (0.15 + 0.35 * rand()))
+    const s = size * (0.75 + rand() * 0.5)
+    const along = dir.clone().multiplyScalar(s)
+    const across = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5)).normalize().multiplyScalar(s)
+    const tip = base.clone().add(along)
+    // Crevices: cards near the crown axis and low in the crown are dark.
+    const radial = Math.min(1, Math.hypot(tip.x - crown.c.x, tip.z - crown.c.z) / crown.r)
+    const height = THREE.MathUtils.clamp((tip.y - (crown.c.y - crown.h)) / (2 * crown.h), 0, 1)
+    const facing = Math.max(0, dir.dot(c.clone().sub(crown.c).normalize()))
+    const ao = 0.14 + 0.86 * Math.pow(THREE.MathUtils.clamp(0.2 + 0.5 * radial + 0.45 * height, 0, 1), 1.6) * (0.65 + 0.35 * facing)
+    b.card(base, along, across, nFrom, 0, ao, (q) => swayBase * Math.max(0, q.y) * 0.1, 0.9)
   }
 }
 
 function broadleafGeometry(seed: number) {
   const rand = mulberry32(seed)
   const b = new Builder()
-  b.trunk(new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(0.2, 6.2, 0.1), 0.32, 0.16)
-  b.trunk(new THREE.Vector3(0.1, 4, 0), new THREE.Vector3(1.6, 6.6, 0.6), 0.14, 0.08, 5)
-  const lobes = [
-    [0, 7.6, 0, 2.8, 2.1],
-    [1.9, 6.7, 0.9, 2.1, 1.6],
-    [-1.8, 6.5, -0.6, 2.0, 1.6],
-    [0.4, 9.0, -1.4, 1.8, 1.5],
-    [-0.6, 6.2, 1.9, 1.9, 1.5],
-    [2.4, 8.2, -1.2, 1.5, 1.2],
-    [-2.3, 8.0, 1.2, 1.5, 1.2],
-    [0.8, 5.4, -2.2, 1.6, 1.2],
-  ]
-  for (const [x, y, z, rx, ry] of lobes) lobe(b, rand, new THREE.Vector3(x, y, z), rx, ry, 24, 1.7, 1)
+  // Trunk with a slight lean and bend.
+  const lean = new THREE.Vector3(rand() - 0.5, 0, rand() - 0.5).multiplyScalar(0.6)
+  const trunkPts = [0, 1.5, 3, 4.5, 5.8].map((y, k) => new THREE.Vector3(lean.x * (k / 4) ** 1.5, y - 0.5, lean.z * (k / 4) ** 1.5))
+  b.limb(trunkPts, 0.36, 0.18, 9, [0.35, 0.7])
+  const crown = { c: new THREE.Vector3(lean.x, 7.4, lean.z), r: 3.6, h: 2.6 }
+  // Branches fan out and up from the upper trunk; clusters at the tips and
+  // part-way along leave gaps so the crown reads as clumps, not a blob.
+  const limbs = 7
+  for (let k = 0; k < limbs; k++) {
+    const a = (k / limbs) * Math.PI * 2 + rand() * 0.6
+    const y0 = 3.6 + rand() * 1.8
+    const start = trunkPts[2].clone().lerp(trunkPts[4], (y0 - 2.5) / 3.3)
+    start.y = y0
+    const reach = 2.3 + rand() * 1.3
+    const rise = 2.0 + rand() * 2.4
+    const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a))
+    const pts = [0, 0.35, 0.7, 1].map((t) =>
+      start.clone().addScaledVector(out, reach * t).add(new THREE.Vector3(0, rise * Math.sin(t * Math.PI * 0.6), 0)),
+    )
+    b.limb(pts, 0.15, 0.04, 6, [0.4, 0.8])
+    cluster(b, rand, pts[3], 1.4, 26, 1.45, crown, 1)
+    cluster(b, rand, pts[2].clone().add(new THREE.Vector3(0, 0.4, 0)), 1.1, 14, 1.25, crown, 0.8)
+    cluster(b, rand, pts[1].clone().lerp(crown.c, 0.5).add(new THREE.Vector3(0, 0.8, 0)), 1.0, 8, 1.2, crown, 0.6)
+  }
+  // Crown top.
+  cluster(b, rand, crown.c.clone().add(new THREE.Vector3(0, 1.6, 0)), 1.5, 30, 1.45, crown, 1)
   return b.build()
 }
 
 function shrubGeometry(seed: number) {
   const rand = mulberry32(seed)
   const b = new Builder()
-  lobe(b, rand, new THREE.Vector3(0, 0.9, 0), 1.5, 1.0, 14, 1.5, 0.6)
-  lobe(b, rand, new THREE.Vector3(1.0, 0.7, 0.5), 1.0, 0.75, 8, 1.2, 0.6)
+  const crown = { c: new THREE.Vector3(0, 0.9, 0), r: 1.6, h: 1 }
+  cluster(b, rand, new THREE.Vector3(0, 0.6, 0), 0.9, 16, 1.0, crown, 0.6)
+  cluster(b, rand, new THREE.Vector3(0.9, 0.5, 0.4), 0.7, 10, 0.85, crown, 0.6)
+  cluster(b, rand, new THREE.Vector3(-0.7, 0.45, -0.5), 0.7, 8, 0.85, crown, 0.6)
   return b.build()
 }
 
@@ -304,7 +406,7 @@ function coniferGeometry(seed: number) {
   const rand = mulberry32(seed)
   const b = new Builder()
   const H = 13
-  b.trunk(new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(0, H, 0), 0.3, 0.06)
+  b.trunk(new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(0, H, 0), 0.32, 0.05, 8)
   // Layered, drooping skirts of narrow needle sprays, densest low down.
   const tiers = 13
   for (let k = 0; k < tiers; k++) {
@@ -329,8 +431,7 @@ function palmGeometry(seed: number, trunkH: number, frondL: number, fronds: numb
   const rand = mulberry32(seed)
   const b = new Builder()
   const top = new THREE.Vector3(0.5, trunkH, 0.2)
-  b.trunk(new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(0.3, trunkH * 0.55, 0.1), 0.26, 0.21)
-  b.trunk(new THREE.Vector3(0.3, trunkH * 0.55, 0.1), top, 0.21, 0.17)
+  b.limb([0, 0.3, 0.55, 0.8, 1].map((t) => new THREE.Vector3(top.x * t * t, -0.5 + (trunkH + 0.5) * t, top.z * t * t)), 0.27, 0.16, 8)
   for (let i = 0; i < fronds; i++) {
     const a = (i / fronds) * Math.PI * 2 + rand() * 0.3
     const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a))
@@ -363,14 +464,14 @@ export type ForestCounts = { broadleaf: number; shrubs: number; conifers: number
 export function createForest(
   u: SharedUniforms,
   counts: ForestCounts,
-  opts: { a2c: boolean },
+  opts: { a2c: boolean; anisotropy: number },
   /** Camera flight samples; [0] is the hero pose. Foliage near the path is skipped. */
   path: THREE.Vector3[],
 ) {
   const group = new THREE.Group()
   const rand = mulberry32(20261214)
-  const atlas = createFoliageAtlas()
-  const mat = foliageMaterial(u, atlas, opts.a2c)
+  const { atlas, normal } = createFoliageAtlas(2048, opts.anisotropy)
+  const mat = foliageMaterial(u, atlas, normal, opts.a2c)
 
   // ---- Terrain ----------------------------------------------------------
   const prof: THREE.Vector2[] = [new THREE.Vector2(WORLD.basinR + 5.2, 0.6 - 0.4), new THREE.Vector2(WORLD.basinR + 5.2, 0.6)]
@@ -675,6 +776,7 @@ export function createForest(
       meshes.forEach(({ mesh }) => mesh.dispose())
       mat.dispose()
       atlas.dispose()
+      normal.dispose()
     },
   }
 }
